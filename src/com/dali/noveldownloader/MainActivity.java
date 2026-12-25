@@ -3189,7 +3189,39 @@ public class MainActivity extends Activity {
     /** 抓一章正文；分章分页（下一页）自动续接拼上。 */
     private String fetchChapterContent(ScanEngine.Item item) throws IOException {
         fetcher.setReferer(item.url);
-        Fetcher.Result page = fetcher.fetch(item.url);
+        Fetcher.Result page;
+        try {
+            page = fetcher.fetch(item.url);
+        } catch (IOException e) {
+            // cool18 同段常有重复帖，一条被删会 404：搜同名段换链接重试
+            if (!item.url.contains("cool18.com")
+                    || e.getMessage() == null
+                    || !e.getMessage().contains("404")) {
+                throw e;
+            }
+            log("这段链接 404，搜同名段换一条重试……");
+            String search = ScanEngine.cool18SearchUrl(
+                    "https://www.cool18.com/search.php", item.title, 1, false);
+            Fetcher.Result sr = fetcher.fetch(search);
+            java.util.regex.Matcher rm = java.util.regex.Pattern
+                    .compile("\\((\\d+)-(\\d+)\\)").matcher(item.title);
+            String range = rm.find() ? rm.group(1) + "-" + rm.group(2) : "";
+            page = null;
+            for (NovelParser.Link l : NovelParser.extractLinks(
+                    sr.html, sr.finalUrl)) {
+                String compact = l.text.replaceAll("\\s+", "");
+                if (!l.url.contains("tid=") || l.url.equals(item.url)) continue;
+                if (range.length() > 0 && !compact.contains(range)) continue;
+                try {
+                    page = fetcher.fetch(l.url);
+                    log("换到同名段链接：" + l.url);
+                    break;
+                } catch (IOException e2) {
+                    // 继续试下一条
+                }
+            }
+            if (page == null) throw e;
+        }
         String title = NovelParser.chapterTitle(page.html, item.title);
         String content = stripLeadingTitle(NovelParser.extractContent(page.html), title);
         StringBuilder all = new StringBuilder(content);
