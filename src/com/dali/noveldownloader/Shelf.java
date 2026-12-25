@@ -34,6 +34,7 @@ public final class Shelf {
         public int segmentCount = 0;   // 下载时的段/项数，导入的为 0
         public long charCount = 0;
         public long fileSize = 0;
+        public boolean renamed = false; // 用户手动改过书名，扫描/下载不再覆盖
 
         /** 去重键：同一文件只建一条记录。 */
         public String key() {
@@ -53,7 +54,7 @@ public final class Shelf {
         for (int i = 0; i < books.size(); i++) {
             Book old = books.get(i);
             if (old.key().equals(incoming.key())) {
-                if (incoming.title.length() > 0) {
+                if (!old.renamed && incoming.title.length() > 0) {
                     old.title = incoming.title;
                 }
                 if (incoming.fileSize > 0) {
@@ -152,7 +153,8 @@ public final class Shelf {
                     .append(b.segmentCount).append('\t')
                     .append(b.charCount).append('\t')
                     .append(b.fileSize).append('\t')
-                    .append(b.charOffset).append('\n');
+                    .append(b.charOffset).append('\t')
+                    .append(b.renamed ? 1 : 0).append('\n');
         }
         return sb.toString();
     }
@@ -186,6 +188,7 @@ public final class Shelf {
             b.charCount = parseLong(f, 10);
             b.fileSize = parseLong(f, 11);
             b.charOffset = (int) parseLong(f, 12); // 旧记录无此字段=0
+            b.renamed = parseLong(f, 13) != 0;
             if (b.uri.length() == 0 && b.path.length() == 0) {
                 continue;
             }

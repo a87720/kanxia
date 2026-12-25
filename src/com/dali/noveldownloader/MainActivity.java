@@ -3441,7 +3441,7 @@ public class MainActivity extends Activity {
 
     /** 长按一本书：打开 / 移出书架（不删文件）/ 删除文件，分开写清。 */
     private void showBookActions(final Shelf.Book book) {
-        String[] items = {"打开阅读", "同步到夸克", "移出书架（不删文件）", "删除文件…"};
+        String[] items = {"打开阅读", "改书名", "同步到夸克", "移出书架（不删文件）", "删除文件…"};
         showStyled(new AlertDialog.Builder(this, darkMode
                 ? android.R.style.Theme_Material_Dialog_Alert
                 : android.R.style.Theme_Material_Light_Dialog_Alert)
@@ -3452,8 +3452,10 @@ public class MainActivity extends Activity {
                         if (which == 0) {
                             openBook(book);
                         } else if (which == 1) {
-                            syncBookToQuark(book, true);
+                            showRenameBook(book);
                         } else if (which == 2) {
+                            syncBookToQuark(book, true);
+                        } else if (which == 3) {
                             synchronized (shelfBooks) {
                                 Shelf.remove(shelfBooks, book);
                             }
@@ -3467,6 +3469,43 @@ public class MainActivity extends Activity {
                         }
                     }
                 })
+                );
+    }
+
+    /** 改书名：只改书架显示名，不动 txt 文件名；改过后扫描不再覆盖。 */
+    private void showRenameBook(final Shelf.Book book) {
+        final EditText input = new EditText(this);
+        input.setText(book.title);
+        input.setSelection(book.title.length());
+        input.setSingleLine(true);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        input.setPadding(pad, pad, pad, pad);
+        showStyled(new AlertDialog.Builder(this, darkMode
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("改书名")
+                .setView(input)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String name = input.getText().toString().trim();
+                        if (name.length() == 0) {
+                            Toast.makeText(MainActivity.this,
+                                    "书名不能为空", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        synchronized (shelfBooks) {
+                            book.title = name;
+                            book.renamed = true;
+                        }
+                        saveShelf();
+                        refreshShelfUi();
+                        Toast.makeText(MainActivity.this,
+                                "已改名为《" + name + "》",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
                 );
     }
 
