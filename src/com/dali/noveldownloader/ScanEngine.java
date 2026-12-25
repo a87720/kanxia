@@ -884,7 +884,7 @@ public final class ScanEngine {
             } else if (item.kind == KIND_EXTRA) {
                 item.sortKey = 1000000 + item.discovery * 0.001;
             } else if (item.number > 0) {
-                item.sortKey = item.number;
+                item.sortKey = item.number + item.orderHint * 0.1;
                 if (item.number > lastKey) {
                     lastKey = item.number;
                 }
@@ -931,7 +931,11 @@ public final class ScanEngine {
             boolean overlap = false;
             for (int k = 0; k < keptRanges.size(); k++) {
                 int[] r = keptRanges.get(k);
-                if (item.coverStart <= r[1] && r[0] <= item.coverEnd) {
+                if (item.coverStart <= r[1] && r[0] <= item.coverEnd
+                        && !(item.coverStart == r[0]
+                                && item.coverEnd == r[1]
+                                && item.orderHint != r[2]
+                                && item.orderHint > 0 && r[2] > 0)) {
                     overlap = true;
                     break;
                 }
@@ -943,7 +947,7 @@ public final class ScanEngine {
                     item.selected = false;
                 }
             } else {
-                keptRanges.add(new int[]{item.coverStart, item.coverEnd});
+                keptRanges.add(new int[]{item.coverStart, item.coverEnd, item.orderHint});
             }
         }
         // 单章同号重复：正文缓存最长的一份为首选（没缓存时最早发现的）；
