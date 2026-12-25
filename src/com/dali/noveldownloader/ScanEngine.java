@@ -172,6 +172,9 @@ public final class ScanEngine {
 
         // ---- 入口B：单个章节段帖子，用站内搜索找同名其他段
         if (entryIsSegment) {
+            if (knownCore != null && knownCore.trim().length() >= 2) {
+                entryInfo.core = knownCore.trim();
+            }
             result.coreName = entryInfo.core;
             result.bookName = NovelParser.cleanFileName(entryInfo.core);
             if (trySiteSearch(result, first, entryInfo, source, listener)) {
