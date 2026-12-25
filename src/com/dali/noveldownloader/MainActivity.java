@@ -265,6 +265,7 @@ public class MainActivity extends Activity {
     private TextView readerChapterTitle;
     private TextView readerBody;
     private TextView readerProgressText;
+    private android.widget.SeekBar readerSeekBar;
     private ScrollView readerScroll;
     private Button readerPrevBtn;
     private Button readerNextBtn;
@@ -3852,7 +3853,7 @@ public class MainActivity extends Activity {
                             if (x < width * 0.35f) {
                                 flipPage(readerSettings.tapDir == 1 ? 1 : -1);
                             } else if (x > width * 0.65f) {
-                                flipPage(readerSettings.tapDir == 1 ? -1 : 1);
+                                flipPage(1);
                             } else {
                                 setReaderBarsVisible(
                                         !readerBarsVisible, true);
@@ -3948,6 +3949,14 @@ public class MainActivity extends Activity {
         });
         topRow.addView(readerBackBtn, weightParams(0.8f));
         topRow.addView(readerBookTitle, weightParams(2f));
+        Button readerSearchBtn = makeButton("搜索", false, true);
+        readerSearchBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showReaderSearch();
+            }
+        });
+        topRow.addView(readerSearchBtn, weightParams(0.8f));
         topRow.addView(readerTocBtn, weightParams(0.8f));
         topRow.addView(readerSettingsBtn, weightParams(0.8f));
         readerTopBar.addView(topRow);
@@ -3993,6 +4002,41 @@ public class MainActivity extends Activity {
         bottomRow.addView(readerPrevBtn, weightParams(1));
         bottomRow.addView(readerProgressText, weightParams(1.6f));
         bottomRow.addView(readerNextBtn, weightParams(1));
+        final android.widget.SeekBar seek = new android.widget.SeekBar(this);
+        seek.setMax(1000);
+        seek.setOnSeekBarChangeListener(
+                new android.widget.SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(
+                            android.widget.SeekBar sb, int prog,
+                            boolean fromUser) {
+                    }
+                    @Override
+                    public void onStartTrackingTouch(
+                            android.widget.SeekBar sb) {
+                    }
+                    @Override
+                    public void onStopTrackingTouch(
+                            android.widget.SeekBar sb) {
+                        if (readingChapters == null
+                                || readingChapters.isEmpty()) return;
+                        int idx = (int) ((long) sb.getProgress()
+                                * readingChapters.size() / 1000);
+                        if (idx >= readingChapters.size()) {
+                            idx = readingChapters.size() - 1;
+                        }
+                        gotoChapter(idx, 0, 0);
+                        setReaderBarsVisible(true, true);
+                    }
+                });
+        readerSeekBar = seek;
+        readerBottomBar.addView(seek);
+        readerProgressText.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showJumpPageDialog();
+            }
+        });
         readerBottomBar.addView(bottomRow);
         readerPage.addView(readerBottomBar, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -4210,6 +4254,90 @@ public class MainActivity extends Activity {
         return box;
     }
 
+    private void showJumpPageDialog() {
+        if (readingChapters == null || readingChapters.isEmpty()) return;
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setHint("输入章数 1-" + readingChapters.size());
+        new AlertDialog.Builder(this)
+                .setTitle("跳转到第几章")
+                .setView(input)
+                .setPositiveButton("跳转", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            int n = Integer.parseInt(
+                                    input.getText().toString().trim());
+                            if (n >= 1 && n <= readingChapters.size()) {
+                                gotoChapter(n - 1, 0, 0);
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showReaderSearch() {
+        if (readingChapters == null || readingChapters.isEmpty()) return;
+        final EditText input = new EditText(this);
+        input.setHint("输入关键字");
+        new AlertDialog.Builder(this)
+                .setTitle("查找关键字")
+                .setView(input)
+                .setPositiveButton("查找", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        String kw = input.getText().toString().trim();
+                        if (kw.length() == 0) return;
+                        final java.util.List<String> labels =
+                                new java.util.ArrayList<String>();
+                        final java.util.List<int[]> hits =
+                                new java.util.ArrayList<int[]>();
+                        for (int c = 0; c < readingChapters.size()
+                                && hits.size() < 200; c++) {
+                            String body = readingChapters.get(c).body;
+                            int from = 0;
+                            while (hits.size() < 200) {
+                                int at = body.indexOf(kw, from);
+                                if (at < 0) break;
+                                int st = Math.max(0, at - 20);
+                                int en = Math.min(body.length(),
+                                        at + kw.length() + 20);
+                                labels.add("第" + (c + 1) + "章 …"
+                                        + body.substring(st, en)
+                                                .replace("\n", " ")
+                                        + "…");
+                                hits.add(new int[]{c, at});
+                                from = at + kw.length();
+                            }
+                        }
+                        if (hits.isEmpty()) {
+                            Toast.makeText(MainActivity.this,
+                                    "没找到「" + kw + "」",
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("「" + kw + "」共" + hits.size() + "处")
+                                .setItems(labels.toArray(new String[0]),
+                                        new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(
+                                                    DialogInterface dd, int which) {
+                                                int[] hit = hits.get(which);
+                                                gotoChapter(hit[0], hit[1], 0);
+                                            }
+                                        })
+                                .setNegativeButton("取消", null)
+                                .show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     /** 阅读设置面板：翻页方式/效果/字体/行距/背景/字号，全部记住。 */
     private void showReaderSettings() {
         LinearLayout box = new LinearLayout(this);
@@ -4234,7 +4362,7 @@ public class MainActivity extends Activity {
                     }
                 }));
         box.addView(makeSettingsRow("点击方向",
-                new String[]{"左上页右下页", "左下页右上页"},
+                new String[]{"左上页右下页", "左下页右下页"},
                 readerSettings.tapDir, new IntChoice() {
                     @Override
                     public void choose(int which) {
@@ -4743,6 +4871,9 @@ public class MainActivity extends Activity {
         }
         sb.append(" · ").append(pct).append("%");
         readerProgressText.setText(sb.toString());
+        if (readerSeekBar != null) {
+            readerSeekBar.setProgress(pct * 10);
+        }
         if (readerProgressOverlay != null) {
             readerProgressOverlay.setText(pct + "%");
         }
