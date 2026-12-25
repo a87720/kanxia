@@ -212,6 +212,7 @@ public class MainActivity extends Activity {
     private EditText rangeFromInput;
     private EditText rangeToInput;
     private Button scanBtn;
+    private String customScanCore = "";
     private Button joinBtn;
     private Button downloadBtn;
     private Button stopBtn;
@@ -514,6 +515,30 @@ public class MainActivity extends Activity {
             }
         });
         scanRow.addView(pasteBtn, weightParams(1));
+        scanBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                final EditText input = new EditText(MainActivity.this);
+                input.setHint("如：和基友老婆交换身体后");
+                input.setText(customScanCore);
+                input.setSelection(input.getText().length());
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("自定义扫描书名")
+                        .setView(input)
+                        .setPositiveButton("按这个扫",
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d, int w) {
+                                        customScanCore = input.getText()
+                                                .toString().trim();
+                                        startScan(false);
+                                    }
+                                })
+                        .setNegativeButton("取消", null)
+                        .show();
+                return true;
+            }
+        });
         scanRow.addView(scanBtn, weightParams(1.4f));
         scanRow.addView(joinBtn, weightParams(1));
         downloadPage.addView(scanRow);
@@ -2794,7 +2819,9 @@ public class MainActivity extends Activity {
                     return stopRequested;
                 }
             };
-            String knownCore = join && scanResult != null ? scanResult.coreName : null;
+            String knownCore = customScanCore.length() >= 2
+                    ? customScanCore
+                    : (join && scanResult != null ? scanResult.coreName : null);
             final ScanEngine.Result result = ScanEngine.scan(url, knownCore, source, listener);
             for (int i = 0; i < result.notes.size(); i++) {
                 log(result.notes.get(i));
