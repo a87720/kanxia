@@ -1986,14 +1986,26 @@ public class MainActivity extends Activity {
                         CookieManager.getInstance().setAcceptCookie(true);
                         CookieManager.getInstance()
                                 .setAcceptThirdPartyCookies(web, true);
-                        web.setWebViewClient(new WebViewClient());
+                        final boolean[] pageOk = {false};
+                        web.setWebViewClient(new WebViewClient() {
+                            @Override
+                            public void onPageFinished(WebView view, String u) {
+                                String t = view.getTitle();
+                                if (t != null && !t.contains("Just a moment")
+                                        && !t.contains("Attention Required")
+                                        && !t.contains("请稍候")) {
+                                    pageOk[0] = true;
+                                }
+                            }
+                        });
                         final AlertDialog dialog = new AlertDialog.Builder(
                                 MainActivity.this, darkMode
                                 ? android.R.style.Theme_Material_Dialog_Alert
                                 : android.R.style.Theme_Material_Light_Dialog_Alert)
                                 .setTitle("人机验证")
-                                .setMessage("过完验证会自动继续，不用关。")
+                                .setMessage("页面出来了就点继续。")
                                 .setView(web)
+                                .setPositiveButton("继续", null)
                                 .setNegativeButton("取消", null)
                                 .create();
                         dialog.setOnDismissListener(
@@ -2005,6 +2017,16 @@ public class MainActivity extends Activity {
                                 });
                         styleDialogButtons(dialog);
                         dialog.show();
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                                .setOnClickListener(new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        String cookie = CookieManager
+                                                .getInstance().getCookie(url);
+                                        result[0] = cookie == null ? "" : cookie;
+                                        dialog.dismiss();
+                                    }
+                                });
                         web.loadUrl(url);
                         // 轮询 cf_clearance，拿到就关窗继续
                         final android.os.Handler poll =
@@ -2018,8 +2040,9 @@ public class MainActivity extends Activity {
                                 }
                                 String cookie = CookieManager.getInstance()
                                         .getCookie(url);
-                                if (cookie != null
-                                        && cookie.contains("cf_clearance")) {
+                                if (pageOk[0] || (cookie != null
+                                        && cookie.contains("cf_clearance"))) {
+                                    cookie = cookie == null ? "" : cookie;
                                     result[0] = cookie;
                                     dialog.dismiss();
                                     return;
