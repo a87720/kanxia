@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
     private boolean logPageOpen = false;
     private boolean logStickBottom = true; // 用户上滑看旧日志时不拽回底部
     private ListView itemList;
+    private final java.util.Set<String> downloadedIds = new java.util.HashSet<String>();
     private ItemAdapter adapter;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -502,6 +503,28 @@ public class MainActivity extends Activity {
         scanRow.addView(joinBtn, weightParams(1));
         downloadPage.addView(scanRow);
 
+        LinearLayout searchRow = makeRow();
+        siteBtn = makeButton("站点 ▾", false, true);
+        siteBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSiteMenu();
+            }
+        });
+        keywordInput = makeInput("输入书名搜索", 15);
+        Button searchBtn = makeButton("搜索", true);
+        searchBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startSiteSearch();
+            }
+        });
+        searchRow.addView(siteBtn, weightParams(1));
+        searchRow.addView(keywordInput, weightParams(1.6f));
+        searchRow.addView(searchBtn, weightParams(0.8f));
+        downloadPage.addView(searchRow);
+        loadSites();
+
         downloadPage.addView(makeDivider(dp(8), dp(8)));
 
         statusText = new TextView(this);
@@ -570,6 +593,7 @@ public class MainActivity extends Activity {
         itemList.setSelector(android.R.color.transparent);
         itemList.setCacheColorHint(pal.bg);
         itemList.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        itemList.setNestedScrollingEnabled(true);
         // 清单高度由 updateItemListHeight 按行实测：段数少时整表展开
         // 进页面滚动流（9 段就 9 行全露），段数多时封顶独立滚动，
         // 每行完整显示不切字。
@@ -578,7 +602,7 @@ public class MainActivity extends Activity {
         itemList.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, android.view.MotionEvent e) {
-                if (adapter != null && adapter.getCount() > 12
+                if (adapter != null && adapter.getCount() > 6
                         && v.getParent() != null) {
                     v.getParent().requestDisallowInterceptTouchEvent(true);
                 }
@@ -1390,6 +1414,9 @@ public class MainActivity extends Activity {
         if (!item.heading) {
             sb.append(" · 续页");
         }
+        if (downloadedIds.contains(item.id)) {
+            sb.append(" · 已下载");
+        }
         if (item.duplicate) {
             sb.append(item.overlapped ? " · 重叠/重复（默认不选）"
                     : " · 重复（默认不选）");
@@ -1599,6 +1626,28 @@ public class MainActivity extends Activity {
                         .append(scanResult.items.size()).append(" ").append(unit)
                         .append("，已勾选 ").append(selectedCount())
                         .append(" ").append(unit).append("。");
+                java.util.List<ScanEngine.Item> sel =
+                        new java.util.ArrayList<ScanEngine.Item>();
+                for (int i = 0; i < scanResult.items.size(); i++) {
+                    if (scanResult.items.get(i).selected) {
+                        sel.add(scanResult.items.get(i));
+                    }
+                }
+                downloadedIds.clear();
+                if (!sel.isEmpty()) {
+                    DlState st = loadDlState(
+                            ScanEngine.selectionSignature(sel));
+                    if (st != null) {
+                        downloadedIds.addAll(st.done);
+                    }
+                }
+                if (!downloadedIds.isEmpty()) {
+                    sb.append("已下载 ").append(downloadedIds.size())
+                            .append(" ").append(unit).append("。");
+                }
+                if (adapter != null) {
+                    adapter.notifyDataSetChanged();
+                }
                 String missing = ScanEngine.missingText(scanResult);
                 if (missing.length() > 0) {
                     sb.append("\n").append(missing);
@@ -1963,6 +2012,241 @@ public class MainActivity extends Activity {
                 scanInBackground(url, join);
             }
         }, "novel-scan");
+        t.start();
+    }
+
+
+    // ------------------------------------------------------------ 站点搜索
+    private final java.util.List<String[]> sites =
+            new java.util.ArrayList<String[]>();
+    private int currentSite = 0;
+    private Button siteBtn;
+    private EditText keywordInput;
+
+    private void loadSites() {
+        sites.clear();
+        String saved = getSharedPreferences("novel", MODE_PRIVATE)
+                .getString("sites", "");
+        if (saved.length() > 0) {
+            for (String line : saved.split("\n")) {
+                String[] p = line.split("\t", 2);
+                if (p.length == 2) {
+                    sites.add(p);
+                }
+            }
+        }
+        if (sites.isEmpty()) {
+            sites.add(new String[]{"cool18",
+                    "https://www.cool18.com/search.php?keyword={q}&sa="
+                            + "%E5%85%A8%E6%88%90%E4%BA%BA%E5%8C%BA%E6%90%9C%E7%B4%A2"});
+        }
+        currentSite = getSharedPreferences("novel", MODE_PRIVATE)
+                .getInt("site_idx", 0);
+        if (currentSite < 0 || currentSite >= sites.size()) {
+            currentSite = 0;
+        }
+        if (siteBtn != null) {
+            siteBtn.setText(sites.get(currentSite)[0] + " ▾");
+        }
+    }
+
+    private void saveSites() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sites.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(sites.get(i)[0]).append("\t").append(sites.get(i)[1]);
+        }
+        getSharedPreferences("novel", MODE_PRIVATE).edit()
+                .putString("sites", sb.toString())
+                .putInt("site_idx", currentSite).apply();
+        if (siteBtn != null && !sites.isEmpty()) {
+            siteBtn.setText(sites.get(currentSite)[0] + " ▾");
+        }
+    }
+
+    private void showSiteMenu() {
+        final String[] names = new String[sites.size()];
+        for (int i = 0; i < sites.size(); i++) {
+            names[i] = sites.get(i)[0];
+        }
+        showStyled(new AlertDialog.Builder(this, darkMode
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("选择站点")
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        currentSite = which;
+                        saveSites();
+                    }
+                })
+                .setPositiveButton("添加站点",
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                showAddSite();
+                            }
+                        })
+                .setNegativeButton("删除当前",
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                if (sites.size() > 1) {
+                                    sites.remove(currentSite);
+                                    currentSite = 0;
+                                    saveSites();
+                                } else {
+                                    Toast.makeText(MainActivity.this,
+                                            "至少留一个站点",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                        })
+                );
+    }
+
+    private void showAddSite() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        final EditText nameIn = makeInput("站点名，如 ibbs", 15);
+        final EditText urlIn = makeInput(
+                "搜索网址，关键词处写 {q}", 14);
+        urlIn.setHint("如 https://example.com/search?q={q}");
+        box.addView(nameIn);
+        box.addView(urlIn);
+        showStyled(new AlertDialog.Builder(this, darkMode
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("添加站点")
+                .setMessage("在浏览器里搜一次，把搜索结果页网址复制过来，"
+                        + "把关键词换成 {q}。")
+                .setView(box)
+                .setPositiveButton("保存",
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                String name = nameIn.getText().toString().trim();
+                                String tpl = urlIn.getText().toString().trim();
+                                if (name.length() == 0 || tpl.length() == 0) {
+                                    Toast.makeText(MainActivity.this,
+                                            "站点名和搜索网址都要填",
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                sites.add(new String[]{name, tpl});
+                                currentSite = sites.size() - 1;
+                                saveSites();
+                            }
+                        })
+                .setNegativeButton("取消", null)
+                );
+    }
+
+    private void startSiteSearch() {
+        final String keyword = keywordInput.getText().toString().trim();
+        if (keyword.length() == 0) {
+            Toast.makeText(this, "先输入书名关键词", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (running) {
+            Toast.makeText(this, "正在忙，等一下", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String tpl = sites.get(currentSite)[1];
+        String enc;
+        try {
+            enc = java.net.URLEncoder.encode(keyword, "UTF-8");
+        } catch (Exception e) {
+            enc = keyword;
+        }
+        final String searchUrl = tpl.contains("{q}")
+                ? tpl.replace("{q}", enc) : tpl + enc;
+        running = true;
+        setRunningUi(true);
+        setStatus("正在 " + sites.get(currentSite)[0] + " 搜索《"
+                + keyword + "》……");
+        log("—— 站内搜索：" + searchUrl + " ——");
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Fetcher f = new Fetcher();
+                    Fetcher.Result page = f.fetch(searchUrl);
+                    java.util.List<NovelParser.Link> links =
+                            NovelParser.extractLinks(page.html, page.finalUrl);
+                    String host = new java.net.URL(page.finalUrl).getHost();
+                    final java.util.List<NovelParser.Link> hits =
+                            new java.util.ArrayList<NovelParser.Link>();
+                    java.util.Set<String> seen =
+                            new java.util.HashSet<String>();
+                    for (int i = 0; i < links.size() && hits.size() < 50; i++) {
+                        NovelParser.Link l = links.get(i);
+                        String text = l.text.trim();
+                        if (text.length() < 2 || text.length() > 90) continue;
+                        try {
+                            if (!new java.net.URL(l.url).getHost()
+                                    .equalsIgnoreCase(host)) continue;
+                        } catch (Exception e) {
+                            continue;
+                        }
+                        if (seen.contains(l.url)) continue;
+                        String compact = text.replaceAll("\\s+", "");
+                        if (compact.equals("首页") || compact.equals("登录")
+                                || compact.equals("注册")
+                                || compact.contains("下一页")) continue;
+                        seen.add(l.url);
+                        hits.add(l);
+                    }
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            running = false;
+                            setRunningUi(false);
+                            if (hits.isEmpty()) {
+                                setStatus("没搜到结果，换个关键词试试");
+                                log("站内搜索没找到可点的结果。");
+                                return;
+                            }
+                            setStatus("搜到 " + hits.size() + " 条，点一条扫描");
+                            final String[] labels = new String[hits.size()];
+                            for (int i = 0; i < hits.size(); i++) {
+                                labels[i] = hits.get(i).text.trim();
+                            }
+                            showStyled(new AlertDialog.Builder(
+                                    MainActivity.this, darkMode
+                                    ? android.R.style.Theme_Material_Dialog_Alert
+                                    : android.R.style.Theme_Material_Light_Dialog_Alert)
+                                    .setTitle("搜索结果，点一条扫描")
+                                    .setItems(labels,
+                                            new DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(
+                                                        DialogInterface d,
+                                                        int which) {
+                                                    urlInput.setText(
+                                                            hits.get(which).url);
+                                                    startScan(false);
+                                                }
+                                            })
+                                    .setNegativeButton("取消", null)
+                                    );
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            running = false;
+                            setRunningUi(false);
+                            setStatus("搜索出错");
+                            log("站内搜索出错：" + friendlyError(e));
+                            expandLog();
+                        }
+                    });
+                }
+            }
+        }, "site-search");
         t.start();
     }
 

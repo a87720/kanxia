@@ -144,7 +144,10 @@ public final class Fetcher {
                 boolean limited = last instanceof HttpException
                         && (((HttpException) last).code == 403
                         || ((HttpException) last).code == 429);
-                sleepInterruptible(limited ? 8000L * attempt : 1500L * attempt);
+                if (limited) {
+                    cookies.clear();
+                }
+                sleepInterruptible(limited ? 1000L : 1500L * attempt);
             }
         }
         throw last == null ? new IOException("抓取失败：" + url) : last;
