@@ -19,7 +19,11 @@ public class UpdateProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode)
             throws FileNotFoundException {
-        File f = new File(getContext().getCacheDir(), "update/kanxia.apk");
+        String name = uri.getLastPathSegment();
+        if (name == null || name.contains("/") || name.contains("..")) {
+            name = "kanxia.apk";
+        }
+        File f = new File(getContext().getCacheDir(), "update/" + name);
         if (!f.exists()) {
             throw new FileNotFoundException("update apk missing");
         }

@@ -2196,7 +2196,7 @@ public class MainActivity extends Activity {
                                             @Override
                                             public void onClick(
                                                     DialogInterface d, int w) {
-                                                downloadUpdate(fUrl + "?t=" + System.currentTimeMillis());
+                                                downloadUpdate(fUrl + "?t=" + System.currentTimeMillis(), fTag);
                                             }
                                         })
                                 .setNegativeButton("以后再说", null));
@@ -2225,7 +2225,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void downloadUpdate(final String url) {
+    private void downloadUpdate(final String url, final String tag) {
         Toast.makeText(this, "正在下载更新……", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -2303,7 +2303,7 @@ public class MainActivity extends Activity {
                         Intent intent = new Intent(Intent.ACTION_VIEW);
                         intent.setDataAndType(Uri.parse(
                                 "content://com.dali.noveldownloader.update"
-                                        + "/kanxia.apk"),
+                                        + "/kanxia-" + tag + ".apk"),
                                 "application/vnd.android.package-archive");
                         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                                 | Intent.FLAG_ACTIVITY_NEW_TASK);
