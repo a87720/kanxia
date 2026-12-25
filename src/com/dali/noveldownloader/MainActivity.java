@@ -3838,19 +3838,21 @@ public class MainActivity extends Activity {
                     float dy = event.getY() - downY;
                     int width = v.getWidth() > 0 ? v.getWidth()
                             : getResources().getDisplayMetrics().widthPixels;
-                    if (readerSettings.mode == ReaderPaging.MODE_SWIPE
+                    if (readerSettings.mode != ReaderPaging.MODE_SCROLL
                             && Math.abs(dx) > dp(56)
                             && Math.abs(dx) > Math.abs(dy)) {
-                        flipPage(dx < 0 ? 1 : -1);
+                        int dir = dx < 0 ? 1 : -1;
+                        if (readerSettings.swipeDir == 1) dir = -dir;
+                        flipPage(dir);
                         return true;
                     }
                     if (Math.abs(dx) < dp(24) && Math.abs(dy) < dp(24)) {
                         float x = event.getX();
-                        if (readerSettings.mode == ReaderPaging.MODE_TAP) {
+                        if (readerSettings.mode != ReaderPaging.MODE_SCROLL) {
                             if (x < width * 0.35f) {
-                                flipPage(-1);
+                                flipPage(readerSettings.tapDir == 1 ? 1 : -1);
                             } else if (x > width * 0.65f) {
-                                flipPage(1);
+                                flipPage(readerSettings.tapDir == 1 ? -1 : 1);
                             } else {
                                 setReaderBarsVisible(
                                         !readerBarsVisible, true);
@@ -4151,8 +4153,10 @@ public class MainActivity extends Activity {
         // 选项都是图标黄色块黑字；选中项加一圈黑边区分，底色仍黄
         styleChip(b);
         b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setScaleX(selected ? 1.08f : 1f);
+        b.setScaleY(selected ? 1.08f : 1f);
         if (selected) {
-            int block = ButtonColors.colorAt(buttonColorIndex(b));
+            int block = 0xFFF5A623;
             GradientDrawable sel = new GradientDrawable();
             sel.setColor(block);
             sel.setCornerRadius(dp(10));
@@ -4218,6 +4222,24 @@ public class MainActivity extends Activity {
                     public void choose(int which) {
                         readerSettings.mode = which;
                         onReaderSettingsChanged();
+                    }
+                }));
+        box.addView(makeSettingsRow("滑动方向",
+                new String[]{"左滑下一页", "右滑下一页"},
+                readerSettings.swipeDir, new IntChoice() {
+                    @Override
+                    public void choose(int which) {
+                        readerSettings.swipeDir = which;
+                        persistReaderSettings();
+                    }
+                }));
+        box.addView(makeSettingsRow("点击方向",
+                new String[]{"左上页右下页", "左下页右上页"},
+                readerSettings.tapDir, new IntChoice() {
+                    @Override
+                    public void choose(int which) {
+                        readerSettings.tapDir = which;
+                        persistReaderSettings();
                     }
                 }));
         box.addView(makeSettingsRow("翻页效果", ReaderPaging.EFFECT_NAMES,

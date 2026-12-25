@@ -54,6 +54,8 @@ public final class ReaderPaging {
         public int line = LINE_STANDARD;
         public int bg = BG_THEME;
         public int fontSp = 18;
+        public int swipeDir = 0; //0左滑下一页 1右滑下一页
+        public int tapDir = 0; //0左上一页右下一页 1左下一页右上一页
 
         public float lineSpacing() {
             if (line == LINE_COMPACT) {
@@ -68,7 +70,7 @@ public final class ReaderPaging {
         /** 序列化成一行存偏好；解码时逐项钳制，坏数据回默认值。 */
         public String encode() {
             return mode + "," + effect + "," + font + "," + line
-                    + "," + bg + "," + fontSp;
+                    + "," + bg + "," + fontSp + "," + swipeDir + "," + tapDir;
         }
 
         public static Settings decode(String s, int fallbackFontSp) {
@@ -87,6 +89,8 @@ public final class ReaderPaging {
             out.line = clamp(parse(f, 3, out.line), 0, LINE_NAMES.length - 1);
             out.bg = clamp(parse(f, 4, out.bg), 0, BG_NAMES.length - 1);
             out.fontSp = clamp(parse(f, 5, out.fontSp), 14, 26);
+            out.swipeDir = clamp(parse(f, 6, 0), 0, 1);
+            out.tapDir = clamp(parse(f, 7, 0), 0, 1);
             return out;
         }
 
