@@ -123,7 +123,7 @@ public final class Fetcher {
     private Result fetchWithRetry(String url, String method, byte[] body,
                                   String contentType) throws IOException {
         IOException last = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= 5; attempt++) {
             if (cancelled) {
                 throw new IOException("已停止");
             }
@@ -140,8 +140,11 @@ public final class Fetcher {
                 // 某些网络栈异常以 RuntimeException 抛出，同样按失败重试
                 last = new IOException("网络异常：" + e.getMessage());
             }
-            if (attempt < 3) {
-                sleepInterruptible(1500L * attempt);
+            if (attempt < 5) {
+                boolean limited = last instanceof HttpException
+                        && (((HttpException) last).code == 403
+                        || ((HttpException) last).code == 429);
+                sleepInterruptible(limited ? 8000L * attempt : 1500L * attempt);
             }
         }
         throw last == null ? new IOException("抓取失败：" + url) : last;

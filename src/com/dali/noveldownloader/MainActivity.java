@@ -1976,7 +1976,7 @@ public class MainActivity extends Activity {
                 @Override
                 public Fetcher.Result fetch(String u) throws IOException {
                     if (!firstFetch[0]) {
-                        fetcher.sleepInterruptible(400);
+                        fetcher.sleepInterruptible(900);
                     }
                     firstFetch[0] = false;
                     return fetcher.fetch(u);
@@ -1987,7 +1987,7 @@ public class MainActivity extends Activity {
                                                 Map<String, String> params,
                                                 String charset) throws IOException {
                     if (!firstFetch[0]) {
-                        fetcher.sleepInterruptible(400);
+                        fetcher.sleepInterruptible(900);
                     }
                     firstFetch[0] = false;
                     return fetcher.fetchForm(actionUrl, method, params, charset);
