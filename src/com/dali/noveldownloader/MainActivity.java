@@ -2205,7 +2205,33 @@ public class MainActivity extends Activity {
                             .matcher(r.html);
                     if (um.find()) apkUrl = um.group(1);
                 } catch (Exception e) {
-                    // 静默失败，手动检查时才提示
+                    // 备用线路：直接读 Release 页面
+                    try {
+                        Fetcher f2 = new Fetcher();
+                        f2.setLimits(2, 8000, 12000);
+                        Fetcher.Result r2 = f2.fetch(
+                                "https://github.com/a87720/kanxia"
+                                        + "/releases/latest");
+                        java.util.regex.Matcher tm2 =
+                                java.util.regex.Pattern.compile(
+                                        "/releases/tag/v([0-9.]+)")
+                                        .matcher(r2.finalUrl + r2.html);
+                        if (tm2.find()) tag = tm2.group(1);
+                        java.util.regex.Matcher um2 =
+                                java.util.regex.Pattern.compile(
+                                        "(/a87720/kanxia/releases/download/"
+                                                + "v[0-9.]+/kanxia[^\"]*"
+                                                + "\\.apk)")
+                                        .matcher(r2.html);
+                        if (um2.find()) {
+                            apkUrl = "https://github.com" + um2.group(1);
+                        } else if (tag.length() > 0) {
+                            apkUrl = "https://github.com/a87720/kanxia"
+                                    + "/releases/download/v" + tag
+                                    + "/kanxia-" + tag + ".apk";
+                        }
+                    } catch (Exception ignored) {
+                    }
                 }
                 final String fTag = tag;
                 final String fUrl = apkUrl;
