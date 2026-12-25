@@ -2367,9 +2367,21 @@ public class MainActivity extends Activity {
                         }
                     }
                     Fetcher f = new Fetcher();
-                    f.setLimits(2, 8000, 12000);
+                    f.setLimits(3, 6000, 10000);
                     long t0 = System.currentTimeMillis();
-                    Fetcher.Result page = f.fetch(useUrl);
+                    Fetcher.Result page;
+                    try {
+                        page = f.fetch(useUrl);
+                    } catch (Exception firstErr) {
+                        if (!useUrl.contains("cool18.com/search.php")) {
+                            throw firstErr;
+                        }
+                        log("主搜索接口失败（" + firstErr.getMessage()
+                                + "），换旧接口重试……");
+                        String legacy = ScanEngine.cool18SearchUrl(
+                                useUrl, keyword, 1, true);
+                        page = f.fetch(legacy);
+                    }
                     log("搜索页返回，用时 "
                             + ((System.currentTimeMillis() - t0) / 1000)
                             + " 秒，正在整理结果……");
