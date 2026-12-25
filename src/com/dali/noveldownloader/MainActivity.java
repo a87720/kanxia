@@ -571,6 +571,7 @@ public class MainActivity extends Activity {
         itemList.setSelector(android.R.color.transparent);
         itemList.setCacheColorHint(pal.bg);
         itemList.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        itemList.setNestedScrollingEnabled(true);
         // 清单高度由 updateItemListHeight 按行实测：段数少时整表展开
         // 进页面滚动流（9 段就 9 行全露），段数多时封顶独立滚动，
         // 每行完整显示不切字。
@@ -579,9 +580,12 @@ public class MainActivity extends Activity {
         itemList.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, android.view.MotionEvent e) {
-                if (adapter != null && adapter.getCount() > 12
-                        && v.getParent() != null) {
-                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                if (adapter != null && adapter.getCount() > 6) {
+                    android.view.ViewParent parent = v.getParent();
+                    while (parent != null) {
+                        parent.requestDisallowInterceptTouchEvent(true);
+                        parent = parent.getParent();
+                    }
                 }
                 return false;
             }
@@ -1448,7 +1452,7 @@ public class MainActivity extends Activity {
             total += row.getMeasuredHeight() + 1; // 行间分隔线
         }
         int height = count <= 12 ? total : Math.max(dp(240),
-                Math.min(total, dp(360)));
+                Math.min(total, dp(480)));
         LinearLayout.LayoutParams lp =
                 (LinearLayout.LayoutParams) itemList.getLayoutParams();
         if (lp.height != height) {
