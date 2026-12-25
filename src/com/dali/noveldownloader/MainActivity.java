@@ -1966,10 +1966,84 @@ public class MainActivity extends Activity {
         t.start();
     }
 
+    /** 403 人机验证：弹 WebView 让用户过验证，拿到 Cookie 后自动继续。 */
+    private Fetcher.ChallengeHandler challengeHandler() {
+        return new Fetcher.ChallengeHandler() {
+            @Override
+            public String solve(final String url) {
+                final java.util.concurrent.CountDownLatch latch =
+                        new java.util.concurrent.CountDownLatch(1);
+                final String[] result = {null};
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        log("网站要人机验证，已弹出验证页，过完自动继续…");
+                        final WebView web = new WebView(MainActivity.this);
+                        android.webkit.WebSettings ws = web.getSettings();
+                        ws.setJavaScriptEnabled(true);
+                        ws.setDomStorageEnabled(true);
+                        ws.setUserAgentString(Fetcher.userAgent());
+                        CookieManager.getInstance().setAcceptCookie(true);
+                        CookieManager.getInstance()
+                                .setAcceptThirdPartyCookies(web, true);
+                        web.setWebViewClient(new WebViewClient());
+                        final AlertDialog dialog = new AlertDialog.Builder(
+                                MainActivity.this, darkMode
+                                ? android.R.style.Theme_Material_Dialog_Alert
+                                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                                .setTitle("人机验证")
+                                .setMessage("过完验证会自动继续，不用关。")
+                                .setView(web)
+                                .setNegativeButton("取消", null)
+                                .create();
+                        dialog.setOnDismissListener(
+                                new DialogInterface.OnDismissListener() {
+                                    @Override
+                                    public void onDismiss(DialogInterface d) {
+                                        latch.countDown();
+                                    }
+                                });
+                        styleDialogButtons(dialog);
+                        dialog.show();
+                        web.loadUrl(url);
+                        // 轮询 cf_clearance，拿到就关窗继续
+                        final android.os.Handler poll =
+                                new android.os.Handler(
+                                        android.os.Looper.getMainLooper());
+                        poll.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!dialog.isShowing()) {
+                                    return;
+                                }
+                                String cookie = CookieManager.getInstance()
+                                        .getCookie(url);
+                                if (cookie != null
+                                        && cookie.contains("cf_clearance")) {
+                                    result[0] = cookie;
+                                    dialog.dismiss();
+                                    return;
+                                }
+                                poll.postDelayed(this, 1000);
+                            }
+                        }, 1000);
+                    }
+                });
+                try {
+                    latch.await(5, java.util.concurrent.TimeUnit.MINUTES);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return result[0];
+            }
+        };
+    }
+
     private void scanInBackground(String url, boolean join) {
         PowerManager.WakeLock wakeLock = acquireWakeLock();
         try {
             fetcher = new Fetcher();
+            fetcher.challengeHandler = challengeHandler();
             fetcher.setReferer(url);
             final boolean[] firstFetch = {true};
             ScanEngine.FormPageSource source = new ScanEngine.FormPageSource() {
@@ -2251,6 +2325,7 @@ public class MainActivity extends Activity {
         DlState st = loadDlState(signature);
         try {
             fetcher = new Fetcher();
+            fetcher.challengeHandler = challengeHandler();
             if (st != null && st.complete) {
                 log("这份选择上次已下载完，这次重新下载一份新的（不覆盖旧文件）。");
                 deleteQuietly(temp);

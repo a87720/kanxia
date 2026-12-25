@@ -50,7 +50,24 @@ public final class Fetcher {
                     + "(KHTML, like Gecko) Chrome/124.0 Safari/537.36";
     private static final int MAX_BYTES = 12 * 1024 * 1024;
 
+    /** 403/503 人机验证时回调：返回验证后的 Cookie，null=放弃。 */
+    public interface ChallengeHandler {
+        String solve(String url);
+    }
+
     public volatile boolean cancelled = false;
+    public ChallengeHandler challengeHandler;
+    private boolean challengeTried = false;
+
+    public void setCookie(String host, String cookie) {
+        if (host != null && cookie != null && cookie.length() > 0) {
+            cookies.put(host, cookie);
+        }
+    }
+
+    public static String userAgent() {
+        return UA;
+    }
     private String referer = null;
     private final Map<String, String> cookies = new HashMap<String, String>();
 
@@ -122,6 +139,20 @@ public final class Fetcher {
             } catch (HttpException e) {
                 last = e;
                 if (e.code == 404 || e.code == 410) {
+                    throw e;
+                }
+                if ((e.code == 403 || e.code == 503) && challengeHandler != null
+                        && !challengeTried) {
+                    challengeTried = true;
+                    String cookie = challengeHandler.solve(url);
+                    if (cookie != null && cookie.length() > 0) {
+                        try {
+                            setCookie(new URL(url).getHost(), cookie);
+                        } catch (Exception ignored) {
+                        }
+                        attempt = 0; // 验证后重新计数重试
+                        continue;
+                    }
                     throw e;
                 }
             } catch (IOException e) {
