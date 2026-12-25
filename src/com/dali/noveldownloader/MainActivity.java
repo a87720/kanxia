@@ -373,6 +373,19 @@ public class MainActivity extends Activity {
         title.setTextColor(pal.text);
         title.setTag(TAG_TEXT);
         titleRow.addView(title, weightParams(1));
+        Button updateBtn = makeButton("更新", false, true);
+        updateBtn.setTextSize(13);
+        updateBtn.setMinHeight(dp(40));
+        updateBtn.setMinimumHeight(dp(40));
+        updateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                checkUpdate(true);
+            }
+        });
+        titleRow.addView(updateBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         themeBtn = makeButton("", false, true);
         themeBtn.setTextSize(13);
         themeBtn.setMinHeight(dp(40));
@@ -744,6 +757,7 @@ public class MainActivity extends Activity {
         showPage(PAGE_DOWNLOAD);
 
         setContentView(rootFrame);
+        checkUpdate(false);
         if (savedInstanceState == null) {
             showSplashCover();
         }
@@ -2103,6 +2117,191 @@ public class MainActivity extends Activity {
                             }
                         })
                 );
+    }
+
+    // ------------------------------------------------------------ app 内更新
+    private boolean checkingUpdate = false;
+
+    private void checkUpdate(final boolean manual) {
+        if (checkingUpdate) return;
+        checkingUpdate = true;
+        if (manual) {
+            Toast.makeText(this, "正在检查更新……", Toast.LENGTH_SHORT).show();
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String tag = "";
+                String apkUrl = "";
+                try {
+                    Fetcher f = new Fetcher();
+                    f.setLimits(2, 8000, 12000);
+                    Fetcher.Result r = f.fetch(
+                            "https://api.github.com/repos/a87720/kanxia"
+                                    + "/releases/latest");
+                    java.util.regex.Matcher tm = java.util.regex.Pattern
+                            .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"")
+                            .matcher(r.html);
+                    if (tm.find()) tag = tm.group(1);
+                    java.util.regex.Matcher um = java.util.regex.Pattern
+                            .compile("\"browser_download_url\"\\s*:\\s*\""
+                                    + "(https://[^\"]+kanxia\\.apk)\"")
+                            .matcher(r.html);
+                    if (um.find()) apkUrl = um.group(1);
+                } catch (Exception e) {
+                    // 静默失败，手动检查时才提示
+                }
+                final String fTag = tag;
+                final String fUrl = apkUrl;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        checkingUpdate = false;
+                        String cur;
+                        try {
+                            cur = getPackageManager().getPackageInfo(
+                                    getPackageName(), 0).versionName;
+                        } catch (Exception e) {
+                            cur = "0";
+                        }
+                        if (fTag.length() == 0 || fUrl.length() == 0) {
+                            if (manual) {
+                                Toast.makeText(MainActivity.this,
+                                        "检查更新失败，网络或 GitHub 不通",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            return;
+                        }
+                        if (!isNewerVersion(fTag, cur)) {
+                            if (manual) {
+                                Toast.makeText(MainActivity.this,
+                                        "已是最新版 v" + cur,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            return;
+                        }
+                        showStyled(new AlertDialog.Builder(MainActivity.this,
+                                darkMode
+                                ? android.R.style.Theme_Material_Dialog_Alert
+                                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                                .setTitle("有新版 v" + fTag)
+                                .setMessage("当前 v" + cur
+                                        + "。下载后直接覆盖安装，"
+                                        + "不用删旧包。")
+                                .setPositiveButton("立即更新",
+                                        new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(
+                                                    DialogInterface d, int w) {
+                                                downloadUpdate(fUrl);
+                                            }
+                                        })
+                                .setNegativeButton("以后再说", null));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private boolean isNewerVersion(String a, String b) {
+        String[] pa = a.split("\\.");
+        String[] pb = b.split("\\.");
+        for (int i = 0; i < Math.max(pa.length, pb.length); i++) {
+            int va = i < pa.length ? parseIntSafe(pa[i]) : 0;
+            int vb = i < pb.length ? parseIntSafe(pb[i]) : 0;
+            if (va != vb) return va > vb;
+        }
+        return false;
+    }
+
+    private int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void downloadUpdate(final String url) {
+        Toast.makeText(this, "正在下载更新……", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = "";
+                try {
+                    java.io.File dir = new java.io.File(
+                            getCacheDir(), "update");
+                    if (!dir.exists()) dir.mkdirs();
+                    java.io.File out = new java.io.File(dir, "kanxia.apk");
+                    String u = url;
+                    for (int hop = 0; hop <= 6; hop++) {
+                        java.net.HttpURLConnection conn =
+                                (java.net.HttpURLConnection)
+                                        new java.net.URL(u).openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(30000);
+                        conn.setRequestProperty("User-Agent",
+                                Fetcher.userAgent());
+                        int code = conn.getResponseCode();
+                        if (code >= 300 && code < 400) {
+                            u = new java.net.URL(new java.net.URL(u),
+                                    conn.getHeaderField("Location"))
+                                    .toExternalForm();
+                            conn.disconnect();
+                            continue;
+                        }
+                        if (code != 200) {
+                            throw new java.io.IOException(
+                                    "网站返回 " + code);
+                        }
+                        java.io.InputStream in = conn.getInputStream();
+                        java.io.FileOutputStream fos =
+                                new java.io.FileOutputStream(out);
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            fos.write(buf, 0, n);
+                        }
+                        fos.close();
+                        in.close();
+                        conn.disconnect();
+                        break;
+                    }
+                    if (!out.exists() || out.length() < 100000) {
+                        throw new java.io.IOException("下载不完整");
+                    }
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? "下载失败" : e.getMessage();
+                }
+                final String fError = error;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (fError.length() > 0) {
+                            Toast.makeText(MainActivity.this,
+                                    "更新下载失败：" + fError,
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        intent.setDataAndType(Uri.parse(
+                                "content://com.dali.noveldownloader.update"
+                                        + "/kanxia.apk"),
+                                "application/vnd.android.package-archive");
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try {
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this,
+                                    "打不开安装器：" + e.getMessage(),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private void showAddSite() {
