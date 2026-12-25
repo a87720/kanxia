@@ -161,7 +161,20 @@ public final class ScanEngine {
             progress(listener, "识别到同名章节段列表，正在分组排序……");
             collectListingPages(listingGroups, first.html, first.finalUrl,
                     source, listener, result);
-            decideGroup(result, listingGroups, knownCore);
+            String kwCore = knownCore;
+            if (kwCore == null || kwCore.trim().length() < 2) {
+                java.util.regex.Matcher km = Pattern.compile(
+                        "[?&](?:keywords|keyword|q)=([^&]+)")
+                        .matcher(first.finalUrl);
+                if (km.find()) {
+                    try {
+                        kwCore = java.net.URLDecoder.decode(
+                                km.group(1), "UTF-8");
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            decideGroup(result, listingGroups, kwCore);
             if (!result.needsGroupChoice) {
                 progress(listener, "《" + result.bookName + "》共找到 "
                         + result.items.size() + " 段，已按章节顺序排好"
@@ -1335,6 +1348,14 @@ public final class ScanEngine {
             info.end = num(m.group(2));
             info.markerText = m.group(0);
             rest = t.substring(0, m.start()) + " " + t.substring(m.end());
+        } else if ((m = Pattern.compile(
+                "[（(]\\s*(\\d{1,4})\\s*(上|中|下)\\s*[）)]")
+                .matcher(t)).find()) {
+            info.start = info.end = num(m.group(1));
+            info.orderLabel = m.group(2);
+            info.orderHint = orderHintOf(m.group(2));
+            info.markerText = m.group(0);
+            rest = t.substring(0, m.start()) + " " + t.substring(m.end());
         } else if ((m = SEG_SINGLE_PAREN_RE.matcher(t)).find()
                 && num(m.group(1)) >= 1 && num(m.group(1)) <= 100000) {
             info.start = info.end = num(m.group(1));
@@ -1780,7 +1801,11 @@ public final class ScanEngine {
             if (totalSegments(more) == 0) {
                 break;
             }
+            int before = totalSegments(groups);
             mergeGroupsInto(groups, more);
+            if (totalSegments(groups) <= before) {
+                break;
+            }
             progress(listener, "已翻到列表第" + page + "页，累计找到 "
                     + totalSegments(groups) + " 段……");
             html = resp.html;
