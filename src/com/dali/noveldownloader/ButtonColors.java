@@ -24,7 +24,9 @@ public final class ButtonColors {
     /** 禁用态色块（深色模式）：深灰。 */
     public static final int BG_DISABLED_DARK = 0xFF3A3A3A;
 
-
+    public static int count() {
+        return 1;
+    }
 
     /** 全部按钮同一色，序号只为兼容旧调用保留。 */
     public static int colorAt(int index) {

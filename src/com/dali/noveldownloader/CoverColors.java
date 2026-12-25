@@ -27,7 +27,9 @@ public final class CoverColors {
             {0xFFFF2079, 0xFF00E65C, 0xFFFFFFFF}, // 补：玫红 / 亮绿，白字
     };
 
-
+    public static int comboCount() {
+        return COMBOS.length;
+    }
 
     private static int hash(String title) {
         String s = title == null ? "" : title.trim().toLowerCase();

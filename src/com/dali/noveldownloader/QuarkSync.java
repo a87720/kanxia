@@ -95,7 +95,14 @@ public final class QuarkSync {
     }
 
     /** UA 是否为桌面版（不含 Android/Mobile 标识）。 */
-
+    public static boolean isDesktopUserAgent(String ua) {
+        if (ua == null) {
+            return false;
+        }
+        String u = ua.toLowerCase(Locale.ROOT);
+        return u.contains("windows nt") && !u.contains("android")
+                && !u.contains("mobile");
+    }
     static final String OSS_UA =
             "aliyun-sdk-js/6.6.1 Chrome 98.0.4758.80 on Windows 10 64-bit";
     static final String MIME_TXT = "text/plain";
@@ -450,7 +457,9 @@ public final class QuarkSync {
             this.sink = sink;
         }
 
-
+        public String cookie() {
+            return cookie;
+        }
 
         private Map<String, String> baseHeaders() {
             Map<String, String> h = new LinkedHashMap<String, String>();

@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 /**
  * 扫描引擎（纯 Java，可离线自测）：只读页面列清单，不写任何文件。
  *
- * 入口形态（v1.2 按大力截图纠正：同书名、不同章节段、不同链接）：
+ * 入口形态（v1.2 按用户截图纠正：同书名、不同章节段、不同链接）：
  * A. 搜索结果/列表页：一页里同书名多段链接，按核心名+作者分组，
  *    段清单按范围升序（页面倒序也排正），多本书先选书再列段，分页翻全。
  * B. 单个章节段帖子：解析书名后自动站内搜索找同名其他段。cool18
@@ -172,9 +172,6 @@ public final class ScanEngine {
 
         // ---- 入口B：单个章节段帖子，用站内搜索找同名其他段
         if (entryIsSegment) {
-            if (knownCore != null && knownCore.trim().length() >= 2) {
-                entryInfo.core = knownCore.trim();
-            }
             result.coreName = entryInfo.core;
             result.bookName = NovelParser.cleanFileName(entryInfo.core);
             if (trySiteSearch(result, first, entryInfo, source, listener)) {
@@ -874,8 +871,7 @@ public final class ScanEngine {
             } else if (item.kind == KIND_EXTRA) {
                 item.sortKey = 1000000 + item.discovery * 0.001;
             } else if (item.number > 0) {
-                item.sortKey = item.number
-                        + (item.orderHint > 0 ? item.orderHint * 0.1 : 0);
+                item.sortKey = item.number;
                 if (item.number > lastKey) {
                     lastKey = item.number;
                 }
@@ -917,21 +913,12 @@ public final class ScanEngine {
             }
         });
         List<int[]> keptRanges = new ArrayList<int[]>();
-        List<Item> keptItems = new ArrayList<Item>();
         for (int i = 0; i < coverItems.size(); i++) {
             Item item = coverItems.get(i);
             boolean overlap = false;
-            for (int k = 0; k < keptItems.size(); k++) {
-                Item kept = keptItems.get(k);
-                if (item.coverStart <= kept.coverEnd
-                        && kept.coverStart <= item.coverEnd) {
-                    // 同号上/中/下是不同段，都保留
-                    if (item.coverStart == kept.coverStart
-                            && item.coverEnd == kept.coverEnd
-                            && item.orderHint > 0 && kept.orderHint > 0
-                            && item.orderHint != kept.orderHint) {
-                        continue;
-                    }
+            for (int k = 0; k < keptRanges.size(); k++) {
+                int[] r = keptRanges.get(k);
+                if (item.coverStart <= r[1] && r[0] <= item.coverEnd) {
                     overlap = true;
                     break;
                 }
@@ -944,7 +931,6 @@ public final class ScanEngine {
                 }
             } else {
                 keptRanges.add(new int[]{item.coverStart, item.coverEnd});
-                keptItems.add(item);
             }
         }
         // 单章同号重复：正文缓存最长的一份为首选（没缓存时最早发现的）；
@@ -1184,7 +1170,7 @@ public final class ScanEngine {
 
     // ------------------------------------------------------------ 同名章节段扫描（v1.2）
 
-    public static final int MAX_LISTING_PAGES = 10;
+    public static final int MAX_LISTING_PAGES = 20;
 
     /** 一本书的章节段分组：同核心名（同作者）的一组段链接。 */
     public static final class BookGroup {
@@ -1249,8 +1235,6 @@ public final class ScanEngine {
             "(?<![0-9])(\\d{1,4})\\s*[-—~～]\\s*(\\d{1,4})(?![0-9])");
     private static final Pattern SEG_SINGLE_PAREN_RE = Pattern.compile(
             "[（(]\\s*(\\d{1,4})\\s*[）)]");
-    private static final Pattern SEG_NUM_ORDER_RE = Pattern.compile(
-            "[（(]\\s*(\\d{1,4})\\s*(上|中|下)\\s*[）)]");
     private static final Pattern SEG_ORDER_RE = Pattern.compile(
             "[（(]\\s*(续|完|全本|完结|上|中|下)\\s*[）)]"
                     + "|(续篇|下篇|上篇|中篇|完结篇)\\s*$");
@@ -1349,13 +1333,6 @@ public final class ScanEngine {
                 && num(m.group(2)) > num(m.group(1))) {
             info.start = num(m.group(1));
             info.end = num(m.group(2));
-            info.markerText = m.group(0);
-            rest = t.substring(0, m.start()) + " " + t.substring(m.end());
-        } else if ((m = SEG_NUM_ORDER_RE.matcher(t)).find()
-                && num(m.group(1)) >= 1) {
-            info.start = info.end = num(m.group(1));
-            info.orderLabel = m.group(2);
-            info.orderHint = orderHintOf(m.group(2));
             info.markerText = m.group(0);
             rest = t.substring(0, m.start()) + " " + t.substring(m.end());
         } else if ((m = SEG_SINGLE_PAREN_RE.matcher(t)).find()
@@ -1803,11 +1780,7 @@ public final class ScanEngine {
             if (totalSegments(more) == 0) {
                 break;
             }
-            int beforeSegs = totalSegments(groups);
             mergeGroupsInto(groups, more);
-            if (totalSegments(groups) == beforeSegs) {
-                break;
-            }
             progress(listener, "已翻到列表第" + page + "页，累计找到 "
                     + totalSegments(groups) + " 段……");
             html = resp.html;

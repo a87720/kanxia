@@ -212,7 +212,6 @@ public class MainActivity extends Activity {
     private EditText rangeFromInput;
     private EditText rangeToInput;
     private Button scanBtn;
-    private String customScanCore = "";
     private Button joinBtn;
     private Button downloadBtn;
     private Button stopBtn;
@@ -229,7 +228,6 @@ public class MainActivity extends Activity {
     private boolean logPageOpen = false;
     private boolean logStickBottom = true; // 用户上滑看旧日志时不拽回底部
     private ListView itemList;
-    private final java.util.Set<String> downloadedIds = new java.util.HashSet<String>();
     private ItemAdapter adapter;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -374,21 +372,6 @@ public class MainActivity extends Activity {
         title.setTextColor(pal.text);
         title.setTag(TAG_TEXT);
         titleRow.addView(title, weightParams(1));
-        Button updateBtn = makeButton("更新", false, true);
-        updateBtn.setTextSize(13);
-        updateBtn.setMinHeight(dp(40));
-        updateBtn.setMinimumHeight(dp(40));
-        updateBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                checkUpdate(true);
-            }
-        });
-        LinearLayout.LayoutParams updateParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        updateParams.rightMargin = dp(8);
-        titleRow.addView(updateBtn, updateParams);
         themeBtn = makeButton("", false, true);
         themeBtn.setTextSize(13);
         themeBtn.setMinHeight(dp(40));
@@ -515,55 +498,9 @@ public class MainActivity extends Activity {
             }
         });
         scanRow.addView(pasteBtn, weightParams(1));
-        scanBtn.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                final EditText input = new EditText(MainActivity.this);
-                input.setHint("如：和基友老婆交换身体后");
-                input.setText(customScanCore);
-                input.setSelection(input.getText().length());
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("自定义扫描书名")
-                        .setView(input)
-                        .setPositiveButton("按这个扫",
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface d, int w) {
-                                        customScanCore = input.getText()
-                                                .toString().trim();
-                                        startScan(false);
-                                    }
-                                })
-                        .setNegativeButton("取消", null)
-                        .show();
-                return true;
-            }
-        });
         scanRow.addView(scanBtn, weightParams(1.4f));
         scanRow.addView(joinBtn, weightParams(1));
         downloadPage.addView(scanRow);
-
-        LinearLayout searchRow = makeRow();
-        siteBtn = makeButton("站点 ▾", false, true);
-        siteBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showSiteMenu();
-            }
-        });
-        keywordInput = makeInput("输入书名搜索", 15);
-        Button searchBtn = makeButton("搜索", true);
-        searchBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startSiteSearch();
-            }
-        });
-        searchRow.addView(siteBtn, weightParams(1));
-        searchRow.addView(keywordInput, weightParams(1.6f));
-        searchRow.addView(searchBtn, weightParams(0.8f));
-        downloadPage.addView(searchRow);
-        loadSites();
 
         downloadPage.addView(makeDivider(dp(8), dp(8)));
 
@@ -633,7 +570,6 @@ public class MainActivity extends Activity {
         itemList.setSelector(android.R.color.transparent);
         itemList.setCacheColorHint(pal.bg);
         itemList.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        itemList.setNestedScrollingEnabled(true);
         // 清单高度由 updateItemListHeight 按行实测：段数少时整表展开
         // 进页面滚动流（9 段就 9 行全露），段数多时封顶独立滚动，
         // 每行完整显示不切字。
@@ -642,7 +578,7 @@ public class MainActivity extends Activity {
         itemList.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, android.view.MotionEvent e) {
-                if (adapter != null && adapter.getCount() > 6
+                if (adapter != null && adapter.getCount() > 12
                         && v.getParent() != null) {
                     v.getParent().requestDisallowInterceptTouchEvent(true);
                 }
@@ -784,15 +720,6 @@ public class MainActivity extends Activity {
         showPage(PAGE_DOWNLOAD);
 
         setContentView(rootFrame);
-        try {
-            java.io.File upd = new java.io.File(getCacheDir(), "update");
-            java.io.File[] olds = upd.listFiles();
-            if (olds != null) {
-                for (java.io.File f : olds) f.delete();
-            }
-        } catch (Exception ignored) {
-        }
-        checkUpdate(false);
         if (savedInstanceState == null) {
             showSplashCover();
         }
@@ -1003,9 +930,18 @@ public class MainActivity extends Activity {
     }
 
     /** 封面纯色填充（高饱和，无渐变）。 */
+    private GradientDrawable coverBg(int fill) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(dp(8));
+        return d;
+    }
 
-
-
+    private static int shade(int color, float f) {
+        return Color.rgb((int) (Color.red(color) * f),
+                (int) (Color.green(color) * f),
+                (int) (Color.blue(color) * f));
+    }
 
     private void styleChip(Button b) {
         int block = ButtonColors.colorAt(buttonColorIndex(b));
@@ -1408,35 +1344,6 @@ public class MainActivity extends Activity {
                     }
                 }
             });
-            row.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    if (running) return true;
-                    final EditText input = new EditText(MainActivity.this);
-                    input.setText(item.title);
-                    input.setSelection(input.getText().length());
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("改章节名")
-                            .setView(input)
-                            .setPositiveButton("确定",
-                                    new DialogInterface.OnClickListener() {
-                                        @Override
-                                        public void onClick(
-                                                DialogInterface d, int w) {
-                                            String name = input.getText()
-                                                    .toString().trim();
-                                            if (name.length() > 0) {
-                                                item.title = name;
-                                                adapter.notifyDataSetChanged();
-                                                updateSummary();
-                                            }
-                                        }
-                                    })
-                            .setNegativeButton("取消", null)
-                            .show();
-                    return true;
-                }
-            });
             String label = itemLabel(item);
             SpannableStringBuilder styled = new SpannableStringBuilder(label);
             int nl = label.indexOf('\n');
@@ -1482,9 +1389,6 @@ public class MainActivity extends Activity {
         }
         if (!item.heading) {
             sb.append(" · 续页");
-        }
-        if (downloadedIds.contains(item.id)) {
-            sb.append(" · 已下载");
         }
         if (item.duplicate) {
             sb.append(item.overlapped ? " · 重叠/重复（默认不选）"
@@ -1695,28 +1599,6 @@ public class MainActivity extends Activity {
                         .append(scanResult.items.size()).append(" ").append(unit)
                         .append("，已勾选 ").append(selectedCount())
                         .append(" ").append(unit).append("。");
-                java.util.List<ScanEngine.Item> sel =
-                        new java.util.ArrayList<ScanEngine.Item>();
-                for (int i = 0; i < scanResult.items.size(); i++) {
-                    if (scanResult.items.get(i).selected) {
-                        sel.add(scanResult.items.get(i));
-                    }
-                }
-                downloadedIds.clear();
-                if (!sel.isEmpty()) {
-                    DlState st = loadDlState(
-                            ScanEngine.selectionSignature(sel));
-                    if (st != null) {
-                        downloadedIds.addAll(st.done);
-                    }
-                }
-                if (!downloadedIds.isEmpty()) {
-                    sb.append("已下载 ").append(downloadedIds.size())
-                            .append(" ").append(unit).append("。");
-                }
-                if (adapter != null) {
-                    adapter.notifyDataSetChanged();
-                }
                 String missing = ScanEngine.missingText(scanResult);
                 if (missing.length() > 0) {
                     sb.append("\n").append(missing);
@@ -2084,728 +1966,6 @@ public class MainActivity extends Activity {
         t.start();
     }
 
-
-    // ------------------------------------------------------------ 站点搜索
-    private final java.util.List<String[]> sites =
-            new java.util.ArrayList<String[]>();
-    private int currentSite = 0;
-    private Button siteBtn;
-    private EditText keywordInput;
-
-    private void loadSites() {
-        sites.clear();
-        String saved = getSharedPreferences("novel", MODE_PRIVATE)
-                .getString("sites", "");
-        if (saved.length() > 0) {
-            for (String line : saved.split("\n")) {
-                String[] p = line.split("\t", 2);
-                if (p.length == 2) {
-                    sites.add(p);
-                }
-            }
-        }
-        if (sites.isEmpty()) {
-            sites.add(new String[]{"cool18",
-                    "https://www.cool18.com/search.php?keyword={q}&sa="
-                            + "%E5%85%A8%E6%88%90%E4%BA%BA%E5%8C%BA%E6%90%9C%E7%B4%A2"});
-        }
-        currentSite = getSharedPreferences("novel", MODE_PRIVATE)
-                .getInt("site_idx", 0);
-        if (currentSite < 0 || currentSite >= sites.size()) {
-            currentSite = 0;
-        }
-        if (siteBtn != null) {
-            siteBtn.setText(sites.get(currentSite)[0] + " ▾");
-        }
-    }
-
-    private void saveSites() {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < sites.size(); i++) {
-            if (i > 0) sb.append("\n");
-            sb.append(sites.get(i)[0]).append("\t").append(sites.get(i)[1]);
-        }
-        getSharedPreferences("novel", MODE_PRIVATE).edit()
-                .putString("sites", sb.toString())
-                .putInt("site_idx", currentSite).apply();
-        if (siteBtn != null && !sites.isEmpty()) {
-            siteBtn.setText(sites.get(currentSite)[0] + " ▾");
-        }
-    }
-
-    private void showSiteMenu() {
-        final String[] names = new String[sites.size()];
-        for (int i = 0; i < sites.size(); i++) {
-            names[i] = sites.get(i)[0];
-        }
-        showStyled(new AlertDialog.Builder(this, darkMode
-                ? android.R.style.Theme_Material_Dialog_Alert
-                : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("选择站点")
-                .setItems(names, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int which) {
-                        currentSite = which;
-                        saveSites();
-                    }
-                })
-                .setPositiveButton("添加站点",
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int w) {
-                                showAddSite();
-                            }
-                        })
-                .setNegativeButton("删除当前",
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int w) {
-                                if (sites.size() > 1) {
-                                    sites.remove(currentSite);
-                                    currentSite = 0;
-                                    saveSites();
-                                } else {
-                                    Toast.makeText(MainActivity.this,
-                                            "至少留一个站点",
-                                            Toast.LENGTH_SHORT).show();
-                                }
-                            }
-                        })
-                );
-    }
-
-    // ------------------------------------------------------------ app 内更新
-    private boolean checkingUpdate = false;
-
-    private void checkUpdate(final boolean manual) {
-        if (checkingUpdate) return;
-        checkingUpdate = true;
-        if (manual) {
-            Toast.makeText(this, "正在检查更新……", Toast.LENGTH_SHORT).show();
-        }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                String tag = "";
-                String apkUrl = "";
-                try {
-                    Fetcher f = new Fetcher();
-                    f.setLimits(2, 8000, 12000);
-                    Fetcher.Result r = f.fetch(
-                            "https://api.github.com/repos/a87720/kanxia"
-                                    + "/releases/latest?t="
-                                    + System.currentTimeMillis());
-                    java.util.regex.Matcher tm = java.util.regex.Pattern
-                            .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"")
-                            .matcher(r.html);
-                    if (tm.find()) tag = tm.group(1);
-                    java.util.regex.Matcher um = java.util.regex.Pattern
-                            .compile("\"browser_download_url\"\\s*:\\s*\""
-                                    + "(https://[^\"]+kanxia[^\"]*\\.apk)\"")
-                            .matcher(r.html);
-                    if (um.find()) apkUrl = um.group(1);
-                } catch (Exception e) {
-                    // 备用线路：直接读 Release 页面
-                    try {
-                        Fetcher f2 = new Fetcher();
-                        f2.setLimits(2, 8000, 12000);
-                        Fetcher.Result r2 = f2.fetch(
-                                "https://github.com/a87720/kanxia"
-                                        + "/releases/latest");
-                        java.util.regex.Matcher tm2 =
-                                java.util.regex.Pattern.compile(
-                                        "/releases/tag/v([0-9.]+)")
-                                        .matcher(r2.finalUrl + r2.html);
-                        if (tm2.find()) tag = tm2.group(1);
-                        java.util.regex.Matcher um2 =
-                                java.util.regex.Pattern.compile(
-                                        "(/a87720/kanxia/releases/download/"
-                                                + "v[0-9.]+/kanxia[^\"]*"
-                                                + "\\.apk)")
-                                        .matcher(r2.html);
-                        if (um2.find()) {
-                            apkUrl = "https://github.com" + um2.group(1);
-                        } else if (tag.length() > 0) {
-                            apkUrl = "https://github.com/a87720/kanxia"
-                                    + "/releases/download/v" + tag
-                                    + "/kanxia-" + tag + ".apk";
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-                final String fTag = tag;
-                final String fUrl = apkUrl;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        checkingUpdate = false;
-                        String cur;
-                        try {
-                            cur = getPackageManager().getPackageInfo(
-                                    getPackageName(), 0).versionName;
-                        } catch (Exception e) {
-                            cur = "0";
-                        }
-                        if (fTag.length() == 0 || fUrl.length() == 0) {
-                            if (manual) {
-                                Toast.makeText(MainActivity.this,
-                                        "检查更新失败，网络或 GitHub 不通",
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                            return;
-                        }
-                        if (!isNewerVersion(fTag, cur)) {
-                            if (manual) {
-                                Toast.makeText(MainActivity.this,
-                                        "已是最新版 v" + cur,
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                            return;
-                        }
-                        showStyled(new AlertDialog.Builder(MainActivity.this,
-                                darkMode
-                                ? android.R.style.Theme_Material_Dialog_Alert
-                                : android.R.style.Theme_Material_Light_Dialog_Alert)
-                                .setTitle("有新版 v" + fTag)
-                                .setMessage("当前 v" + cur
-                                        + "。下载后直接覆盖安装，"
-                                        + "不用删旧包。")
-                                .setPositiveButton("立即更新",
-                                        new DialogInterface.OnClickListener() {
-                                            @Override
-                                            public void onClick(
-                                                    DialogInterface d, int w) {
-                                                downloadUpdate(fUrl);
-                                            }
-                                        })
-                                .setNegativeButton("以后再说", null));
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private boolean isNewerVersion(String a, String b) {
-        String[] pa = a.split("\\.");
-        String[] pb = b.split("\\.");
-        for (int i = 0; i < Math.max(pa.length, pb.length); i++) {
-            int va = i < pa.length ? parseIntSafe(pa[i]) : 0;
-            int vb = i < pb.length ? parseIntSafe(pb[i]) : 0;
-            if (va != vb) return va > vb;
-        }
-        return false;
-    }
-
-    private int parseIntSafe(String s) {
-        try {
-            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private void downloadUpdate(final String url) {
-        Toast.makeText(this, "正在下载更新……", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                String error = "";
-                try {
-                    java.io.File dir = new java.io.File(
-                            getCacheDir(), "update");
-                    if (!dir.exists()) dir.mkdirs();
-                    java.io.File out = new java.io.File(dir, "kanxia.apk");
-                    String u = url;
-                    for (int hop = 0; hop <= 6; hop++) {
-                        java.net.HttpURLConnection conn =
-                                (java.net.HttpURLConnection)
-                                        new java.net.URL(u).openConnection();
-                        conn.setInstanceFollowRedirects(false);
-                        conn.setConnectTimeout(10000);
-                        conn.setReadTimeout(30000);
-                        conn.setRequestProperty("User-Agent",
-                                Fetcher.userAgent());
-                        int code = conn.getResponseCode();
-                        if (code >= 300 && code < 400) {
-                            u = new java.net.URL(new java.net.URL(u),
-                                    conn.getHeaderField("Location"))
-                                    .toExternalForm();
-                            conn.disconnect();
-                            continue;
-                        }
-                        if (code != 200) {
-                            throw new java.io.IOException(
-                                    "网站返回 " + code);
-                        }
-                        java.io.InputStream in = conn.getInputStream();
-                        java.io.FileOutputStream fos =
-                                new java.io.FileOutputStream(out);
-                        byte[] buf = new byte[65536];
-                        int n;
-                        while ((n = in.read(buf)) > 0) {
-                            fos.write(buf, 0, n);
-                        }
-                        fos.close();
-                        in.close();
-                        conn.disconnect();
-                        break;
-                    }
-                    if (!out.exists() || out.length() < 100000) {
-                        throw new java.io.IOException("下载不完整");
-                    }
-                } catch (Exception e) {
-                    error = e.getMessage() == null ? "下载失败" : e.getMessage();
-                }
-                final String fError = error;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (fError.length() > 0) {
-                            Toast.makeText(MainActivity.this,
-                                    "更新下载失败：" + fError,
-                                    Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        Intent intent = new Intent(Intent.ACTION_VIEW);
-                        intent.setDataAndType(Uri.parse(
-                                "content://com.dali.noveldownloader.update"
-                                        + "/kanxia.apk"),
-                                "application/vnd.android.package-archive");
-                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        try {
-                            startActivity(intent);
-                        } catch (Exception e) {
-                            Toast.makeText(MainActivity.this,
-                                    "打不开安装器：" + e.getMessage(),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private void showAddSite() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
-        final EditText urlIn = makeInput(
-                "搜索网址，关键词处写 {q}", 14);
-        urlIn.setHint("如 https://example.com/search?q={q}");
-        final EditText nameIn = makeInput("站点名（自己填时才需要）", 15);
-        final android.widget.RadioGroup naming =
-                new android.widget.RadioGroup(this);
-        String[] labels = {"按域名命名", "按标题命名（自动抓取）",
-                "按前缀命名", "自己填名字"};
-        for (int i = 0; i < labels.length; i++) {
-            android.widget.RadioButton rb =
-                    new android.widget.RadioButton(this);
-            rb.setText(labels[i]);
-            rb.setTextSize(15);
-            rb.setTextColor(darkMode ? 0xFFF2F2F2 : 0xFF111111);
-            rb.setId(i + 1);
-            naming.addView(rb);
-        }
-        naming.check(1);
-        nameIn.setVisibility(View.GONE);
-        naming.setOnCheckedChangeListener(
-                new android.widget.RadioGroup.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(
-                            android.widget.RadioGroup g, int id) {
-                        nameIn.setVisibility(id == 4
-                                ? View.VISIBLE : View.GONE);
-                    }
-                });
-        box.addView(urlIn);
-        box.addView(naming);
-        box.addView(nameIn);
-        showStyled(new AlertDialog.Builder(this, darkMode
-                ? android.R.style.Theme_Material_Dialog_Alert
-                : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("添加站点")
-                .setMessage("在浏览器里搜一次，把搜索结果页网址复制过来，"
-                        + "把关键词换成 {q}。名字选一种方式自动生成。")
-                .setView(box)
-                .setPositiveButton("保存",
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int w) {
-                                final String tpl = urlIn.getText()
-                                        .toString().trim();
-                                if (tpl.length() == 0) {
-                                    Toast.makeText(MainActivity.this,
-                                            "搜索网址要填",
-                                            Toast.LENGTH_SHORT).show();
-                                    return;
-                                }
-                                final int mode =
-                                        naming.getCheckedRadioButtonId();
-                                final String manualName = nameIn.getText()
-                                        .toString().trim();
-                                if (mode == 4 && manualName.length() == 0) {
-                                    Toast.makeText(MainActivity.this,
-                                            "站点名要填",
-                                            Toast.LENGTH_SHORT).show();
-                                    return;
-                                }
-                                Toast.makeText(MainActivity.this,
-                                        "正在识别搜索方式……",
-                                        Toast.LENGTH_SHORT).show();
-                                new Thread(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        final String resolved =
-                                                tpl.contains("{q}") ? tpl
-                                                : discoverSearchTemplate(tpl);
-                                        String name;
-                                        if (mode == 4) {
-                                            name = manualName;
-                                        } else if (mode == 2) {
-                                            name = fetchSiteTitle(tpl);
-                                            if (name.length() == 0) {
-                                                name = siteNameByHost(
-                                                        tpl, false);
-                                            }
-                                        } else {
-                                            name = siteNameByHost(
-                                                    tpl, mode == 3);
-                                        }
-                                        final String finalName = name;
-                                        runOnUiThread(new Runnable() {
-                                            @Override
-                                            public void run() {
-                                                if (resolved.length() == 0) {
-                                                    Toast.makeText(
-                                                            MainActivity.this,
-                                                            "没找到搜索框，"
-                                                            + "请粘搜索结果页网址"
-                                                            + "并把关键词换成 {q}",
-                                                            Toast.LENGTH_LONG)
-                                                            .show();
-                                                    return;
-                                                }
-                                                addSite(finalName, resolved);
-                                            }
-                                        });
-                                    }
-                                }).start();
-                            }
-                        })
-                .setNegativeButton("取消", null)
-                );
-    }
-
-    /** 网址没写 {q} 时抓页面找搜索表单，拼成带 {q} 的模板。 */
-    private String discoverSearchTemplate(String tpl) {
-        try {
-            String url = tpl.startsWith("http") ? tpl : "https://" + tpl;
-            Fetcher f = new Fetcher();
-            f.setLimits(2, 8000, 12000);
-            Fetcher.Result page = f.fetch(url);
-            ScanEngine.SearchForm form = ScanEngine.findSearchForm(
-                    page.html, page.finalUrl, page.charset);
-            if (form == null || !"get".equals(form.method)
-                    || form.keywordField.length() == 0) {
-                return "";
-            }
-            StringBuilder sb = new StringBuilder(form.action);
-            sb.append(form.action.contains("?") ? "&" : "?");
-            boolean first = true;
-            java.util.Set<String> keys =
-                    new java.util.LinkedHashSet<String>(form.params.keySet());
-            keys.add(form.keywordField);
-            for (String k : keys) {
-                if (!first) sb.append("&");
-                first = false;
-                sb.append(java.net.URLEncoder.encode(k, "UTF-8"))
-                        .append("=");
-                if (k.equals(form.keywordField)) {
-                    sb.append("{q}");
-                } else {
-                    String v = form.params.get(k);
-                    sb.append(java.net.URLEncoder.encode(
-                            v == null ? "" : v, "UTF-8"));
-                }
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private void addSite(String name, String tpl) {
-        for (int i = 0; i < sites.size(); i++) {
-            if (sites.get(i)[1].equals(tpl)) {
-                sites.get(i)[0] = name;
-                currentSite = i;
-                saveSites();
-                Toast.makeText(this, "已更新站点：" + name,
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
-        }
-        sites.add(new String[]{name, tpl});
-        currentSite = sites.size() - 1;
-        saveSites();
-        Toast.makeText(this, "已添加站点：" + name,
-                Toast.LENGTH_SHORT).show();
-    }
-
-    /** prefixOnly=true 只取域名第一段，如 cool18；否则取完整域名。 */
-    private String siteNameByHost(String tpl, boolean prefixOnly) {
-        try {
-            String host = new java.net.URL(
-                    tpl.replace("{q}", "test")).getHost();
-            if (host == null || host.length() == 0) return "站点";
-            if (host.startsWith("www.")) host = host.substring(4);
-            if (prefixOnly) {
-                int dot = host.indexOf('.');
-                if (dot > 0) host = host.substring(0, dot);
-            }
-            return host;
-        } catch (Exception e) {
-            return "站点";
-        }
-    }
-
-    /** 抓站点首页标题作名字，抓不到返回空串由域名兜底。 */
-    private String fetchSiteTitle(String tpl) {
-        try {
-            java.net.URL u = new java.net.URL(tpl.replace("{q}", "test"));
-            String home = u.getProtocol() + "://" + u.getHost()
-                    + (u.getPort() > 0 ? ":" + u.getPort() : "") + "/";
-            Fetcher.Result r = new Fetcher().fetch(home);
-            java.util.regex.Matcher m = java.util.regex.Pattern
-                    .compile("(?is)<title[^>]*>(.*?)</title>")
-                    .matcher(r.html);
-            if (!m.find()) return "";
-            String title = m.group(1)
-                    .replaceAll("(?is)<[^>]+>", " ")
-                    .replace("&amp;", "&").replace("&nbsp;", " ")
-                    .replaceAll("\\s+", " ").trim();
-            String[] parts = title.split("[-_|\\u2013\\u2014]");
-            if (parts.length > 0 && parts[0].trim().length() >= 2) {
-                title = parts[0].trim();
-            }
-            if (title.length() > 16) title = title.substring(0, 16);
-            return title;
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private void collectSearchHits(java.util.List<NovelParser.Link> links,
-                                   String host,
-                                   java.util.List<NovelParser.Link> hits,
-                                   java.util.Set<String> seen) {
-        for (int i = 0; i < links.size() && hits.size() < 300; i++) {
-            NovelParser.Link l = links.get(i);
-            String text = l.text.trim();
-            if (text.length() < 2 || text.length() > 90) continue;
-            String linkHost;
-            try {
-                linkHost = new java.net.URL(l.url).getHost();
-            } catch (Exception e) {
-                continue;
-            }
-            boolean engine = host.contains("google.")
-                    || host.contains("bing.") || host.contains("baidu.");
-            if (engine && l.url.contains("/url?")) {
-                String q = null;
-                for (String pair : l.url.substring(
-                        l.url.indexOf('?') + 1).split("&")) {
-                    if (pair.startsWith("q=") || pair.startsWith("url=")) {
-                        try {
-                            q = java.net.URLDecoder.decode(
-                                    pair.substring(pair.indexOf('=') + 1),
-                                    "UTF-8");
-                        } catch (Exception e) {
-                            q = null;
-                        }
-                    }
-                }
-                if (q == null || !q.startsWith("http")) continue;
-                l = new NovelParser.Link(q, l.text);
-            } else if (!linkHost.equalsIgnoreCase(host)) {
-                continue;
-            }
-            if (seen.contains(l.url)) continue;
-            String compact = text.replaceAll("\\s+", "");
-            if (compact.equals("首页") || compact.equals("登录")
-                    || compact.equals("注册")
-                    || compact.contains("下一页")) continue;
-            seen.add(l.url);
-            hits.add(l);
-        }
-    }
-
-    private void startSiteSearch() {
-        final String keyword = keywordInput.getText().toString().trim();
-        if (keyword.length() == 0) {
-            Toast.makeText(this, "先输入书名关键词", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (running) {
-            Toast.makeText(this, "正在忙，等一下", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final String tpl = sites.get(currentSite)[1];
-        String enc;
-        try {
-            enc = java.net.URLEncoder.encode(keyword, "UTF-8");
-        } catch (Exception e) {
-            enc = keyword;
-        }
-        final String searchUrl = tpl.contains("{q}")
-                ? tpl.replace("{q}", enc) : tpl + enc;
-        running = true;
-        setRunningUi(true);
-        setStatus("正在 " + sites.get(currentSite)[0] + " 搜索《"
-                + keyword + "》……");
-        log("—— 站内搜索：" + searchUrl + " ——");
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    String useUrl = searchUrl;
-                    if (!tpl.contains("{q}")) {
-                        String discovered = discoverSearchTemplate(tpl);
-                        if (discovered.length() > 0) {
-                            String enc2;
-                            try {
-                                enc2 = java.net.URLEncoder.encode(
-                                        keyword, "UTF-8");
-                            } catch (Exception e) {
-                                enc2 = keyword;
-                            }
-                            useUrl = discovered.replace("{q}", enc2);
-                            final String fixed = discovered;
-                            ui.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    sites.get(currentSite)[1] = fixed;
-                                    saveSites();
-                                }
-                            });
-                            log("已自动识别搜索方式：" + discovered);
-                        }
-                    }
-                    Fetcher f = new Fetcher();
-                    f.setLimits(3, 6000, 10000);
-                    long t0 = System.currentTimeMillis();
-                    Fetcher.Result page = null;
-                    java.util.List<String> tries =
-                            new java.util.ArrayList<String>();
-                    tries.add(useUrl);
-                    if (useUrl.contains("cool18.com")) {
-                        tries.add(ScanEngine.cool18SearchUrl(
-                                useUrl, keyword, 1, true));
-                        tries.add(useUrl.replace("://www.cool18.com",
-                                "://cool18.com"));
-                        tries.add(useUrl.replace("https://", "http://"));
-                    }
-                    Exception lastErr = null;
-                    for (int i = 0; i < tries.size(); i++) {
-                        try {
-                            page = f.fetch(tries.get(i));
-                            break;
-                        } catch (Exception e) {
-                            lastErr = e;
-                            if (i + 1 < tries.size()) {
-                                log("第 " + (i + 1) + " 条线路失败（"
-                                        + e.getMessage() + "），换下一条……");
-                            }
-                        }
-                    }
-                    if (page == null) {
-                        throw lastErr == null
-                                ? new java.io.IOException("搜索失败")
-                                : lastErr;
-                    }
-                    log("搜索页返回，用时 "
-                            + ((System.currentTimeMillis() - t0) / 1000)
-                            + " 秒，正在整理结果……");
-                    java.util.List<NovelParser.Link> links =
-                            NovelParser.extractLinks(page.html, page.finalUrl);
-                    String host = new java.net.URL(page.finalUrl).getHost();
-                    final java.util.List<NovelParser.Link> hits =
-                            new java.util.ArrayList<NovelParser.Link>();
-                    java.util.Set<String> seen =
-                            new java.util.HashSet<String>();
-                    collectSearchHits(links, host, hits, seen);
-                    // 自动连抓后续页合并（cool18 用 &p=页码，最多 6 页）
-                    if (useUrl.contains("cool18.com")) {
-                        for (int pageNo = 2; pageNo <= 6; pageNo++) {
-                            int before = hits.size();
-                            try {
-                                Fetcher.Result more = f.fetch(
-                                        useUrl + "&p=" + pageNo);
-                                collectSearchHits(
-                                        NovelParser.extractLinks(
-                                                more.html, more.finalUrl),
-                                        host, hits, seen);
-                            } catch (Exception e) {
-                                break;
-                            }
-                            log("搜索第 " + pageNo + " 页，累计 "
-                                    + hits.size() + " 条");
-                            if (hits.size() == before) break;
-                        }
-                    }
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            running = false;
-                            setRunningUi(false);
-                            if (hits.isEmpty()) {
-                                setStatus("没搜到结果，换个关键词试试");
-                                log("站内搜索没找到可点的结果。");
-                                return;
-                            }
-                            setStatus("搜到 " + hits.size() + " 条，点一条扫描");
-                            final String[] labels = new String[hits.size()];
-                            for (int i = 0; i < hits.size(); i++) {
-                                labels[i] = hits.get(i).text.trim();
-                            }
-                            showStyled(new AlertDialog.Builder(
-                                    MainActivity.this, darkMode
-                                    ? android.R.style.Theme_Material_Dialog_Alert
-                                    : android.R.style.Theme_Material_Light_Dialog_Alert)
-                                    .setTitle("搜索结果，点一条扫描")
-                                    .setItems(labels,
-                                            new DialogInterface.OnClickListener() {
-                                                @Override
-                                                public void onClick(
-                                                        DialogInterface d,
-                                                        int which) {
-                                                    urlInput.setText(
-                                                            hits.get(which).url);
-                                                    startScan(false);
-                                                }
-                                            })
-                                    .setNegativeButton("取消", null)
-                                    );
-                        }
-                    });
-                } catch (final Exception e) {
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            running = false;
-                            setRunningUi(false);
-                            setStatus("搜索出错");
-                            log("站内搜索出错：" + friendlyError(e));
-                            expandLog();
-                        }
-                    });
-                }
-            }
-        }, "site-search");
-        t.start();
-    }
-
     private void scanInBackground(String url, boolean join) {
         PowerManager.WakeLock wakeLock = acquireWakeLock();
         try {
@@ -2845,9 +2005,7 @@ public class MainActivity extends Activity {
                     return stopRequested;
                 }
             };
-            String knownCore = customScanCore.length() >= 2
-                    ? customScanCore
-                    : (join && scanResult != null ? scanResult.coreName : null);
+            String knownCore = join && scanResult != null ? scanResult.coreName : null;
             final ScanEngine.Result result = ScanEngine.scan(url, knownCore, source, listener);
             for (int i = 0; i < result.notes.size(); i++) {
                 log(result.notes.get(i));
@@ -3257,39 +2415,7 @@ public class MainActivity extends Activity {
     /** 抓一章正文；分章分页（下一页）自动续接拼上。 */
     private String fetchChapterContent(ScanEngine.Item item) throws IOException {
         fetcher.setReferer(item.url);
-        Fetcher.Result page;
-        try {
-            page = fetcher.fetch(item.url);
-        } catch (IOException e) {
-            // cool18 同段常有重复帖，一条被删会 404：搜同名段换链接重试
-            if (!item.url.contains("cool18.com")
-                    || e.getMessage() == null
-                    || !e.getMessage().contains("404")) {
-                throw e;
-            }
-            log("这段链接 404，搜同名段换一条重试……");
-            String search = ScanEngine.cool18SearchUrl(
-                    "https://www.cool18.com/search.php", item.title, 1, false);
-            Fetcher.Result sr = fetcher.fetch(search);
-            java.util.regex.Matcher rm = java.util.regex.Pattern
-                    .compile("\\((\\d+)-(\\d+)\\)").matcher(item.title);
-            String range = rm.find() ? rm.group(1) + "-" + rm.group(2) : "";
-            page = null;
-            for (NovelParser.Link l : NovelParser.extractLinks(
-                    sr.html, sr.finalUrl)) {
-                String compact = l.text.replaceAll("\\s+", "");
-                if (!l.url.contains("tid=") || l.url.equals(item.url)) continue;
-                if (range.length() > 0 && !compact.contains(range)) continue;
-                try {
-                    page = fetcher.fetch(l.url);
-                    log("换到同名段链接：" + l.url);
-                    break;
-                } catch (IOException e2) {
-                    // 继续试下一条
-                }
-            }
-            if (page == null) throw e;
-        }
+        Fetcher.Result page = fetcher.fetch(item.url);
         String title = NovelParser.chapterTitle(page.html, item.title);
         String content = stripLeadingTitle(NovelParser.extractContent(page.html), title);
         StringBuilder all = new StringBuilder(content);
@@ -4266,7 +3392,34 @@ public class MainActivity extends Activity {
         }
     }
 
-
+    private String bookSubLabel(Shelf.Book book) {
+        StringBuilder sb = new StringBuilder();
+        if (!book.started()) {
+            sb.append("未读");
+        } else if (book.percent >= 100) {
+            sb.append("已读完");
+        } else {
+            sb.append("读到第").append(book.chapterIndex + 1).append("章");
+            if (book.chapterCount > 0) {
+                sb.append("/共").append(book.chapterCount).append("章");
+            }
+            sb.append(" · ").append(book.percent).append("%");
+        }
+        if (book.segmentCount > 0) {
+            sb.append(" · ").append(book.segmentCount).append("段");
+        }
+        if (book.charCount > 0) {
+            sb.append(" · 约").append(formatChars(book.charCount));
+        } else if (book.fileSize > 0) {
+            sb.append(" · ").append(formatSize(book.fileSize));
+        }
+        long when = book.lastReadAt > 0 ? book.lastReadAt : book.addedAt;
+        if (when > 0) {
+            sb.append(" · ").append(new SimpleDateFormat(
+                    "yyyy-MM-dd", Locale.CHINA).format(new Date(when)));
+        }
+        return sb.toString();
+    }
 
     private String formatChars(long chars) {
         if (chars >= 10000) {
@@ -4827,12 +3980,6 @@ public class MainActivity extends Activity {
         readerProgressText = new TextView(this);
         readerProgressText.setTextSize(12);
         readerProgressText.setGravity(android.view.Gravity.CENTER);
-        readerProgressText.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showJumpPageDialog();
-            }
-        });
         readerNextBtn = makeButton("下一章", false, true);
         readerNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -5597,49 +4744,6 @@ public class MainActivity extends Activity {
             readingBook.lastReadAt = System.currentTimeMillis();
         }
         saveShelf();
-    }
-
-    /** 输入页数跳转（本章内）。 */
-    private void showJumpPageDialog() {
-        if (readingChapters == null || readingChapters.isEmpty()) {
-            return;
-        }
-        if (readerSettings.mode == ReaderPaging.MODE_SCROLL
-                || readingPages == null || readingPages.isEmpty()) {
-            Toast.makeText(this, "上下滚动模式没有页数，切到翻页模式再跳",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final EditText input = new EditText(this);
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        input.setHint("1 - " + readingPages.size());
-        input.setText(String.valueOf(readingPage + 1));
-        input.setSelection(input.getText().length());
-        new AlertDialog.Builder(this)
-                .setTitle("跳到第几页（共 " + readingPages.size() + " 页）")
-                .setView(input)
-                .setPositiveButton("跳转", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        try {
-                            int page = Integer.parseInt(
-                                    input.getText().toString().trim());
-                            if (page < 1) page = 1;
-                            if (page > readingPages.size()) {
-                                page = readingPages.size();
-                            }
-                            readingPage = page - 1;
-                            renderReader(0);
-                            saveReaderProgress(true);
-                            setReaderBarsVisible(true, true);
-                        } catch (Exception e) {
-                            Toast.makeText(MainActivity.this,
-                                    "页数不对", Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                })
-                .setNegativeButton("取消", null)
-                .show();
     }
 
     private void showReaderToc() {
