@@ -4786,6 +4786,12 @@ public class MainActivity extends Activity {
         readerProgressText = new TextView(this);
         readerProgressText.setTextSize(12);
         readerProgressText.setGravity(android.view.Gravity.CENTER);
+        readerProgressText.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showJumpPageDialog();
+            }
+        });
         readerNextBtn = makeButton("下一章", false, true);
         readerNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -5550,6 +5556,49 @@ public class MainActivity extends Activity {
             readingBook.lastReadAt = System.currentTimeMillis();
         }
         saveShelf();
+    }
+
+    /** 输入页数跳转（本章内）。 */
+    private void showJumpPageDialog() {
+        if (readingChapters == null || readingChapters.isEmpty()) {
+            return;
+        }
+        if (readerSettings.mode == ReaderPaging.MODE_SCROLL
+                || readingPages == null || readingPages.isEmpty()) {
+            Toast.makeText(this, "上下滚动模式没有页数，切到翻页模式再跳",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setHint("1 - " + readingPages.size());
+        input.setText(String.valueOf(readingPage + 1));
+        input.setSelection(input.getText().length());
+        new AlertDialog.Builder(this)
+                .setTitle("跳到第几页（共 " + readingPages.size() + " 页）")
+                .setView(input)
+                .setPositiveButton("跳转", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            int page = Integer.parseInt(
+                                    input.getText().toString().trim());
+                            if (page < 1) page = 1;
+                            if (page > readingPages.size()) {
+                                page = readingPages.size();
+                            }
+                            readingPage = page - 1;
+                            renderReader(0);
+                            saveReaderProgress(true);
+                            setReaderBarsVisible(true, true);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this,
+                                    "页数不对", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void showReaderToc() {
