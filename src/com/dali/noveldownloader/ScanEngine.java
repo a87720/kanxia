@@ -871,7 +871,8 @@ public final class ScanEngine {
             } else if (item.kind == KIND_EXTRA) {
                 item.sortKey = 1000000 + item.discovery * 0.001;
             } else if (item.number > 0) {
-                item.sortKey = item.number;
+                item.sortKey = item.number
+                        + (item.orderHint > 0 ? item.orderHint * 0.1 : 0);
                 if (item.number > lastKey) {
                     lastKey = item.number;
                 }
@@ -913,12 +914,21 @@ public final class ScanEngine {
             }
         });
         List<int[]> keptRanges = new ArrayList<int[]>();
+        List<Item> keptItems = new ArrayList<Item>();
         for (int i = 0; i < coverItems.size(); i++) {
             Item item = coverItems.get(i);
             boolean overlap = false;
-            for (int k = 0; k < keptRanges.size(); k++) {
-                int[] r = keptRanges.get(k);
-                if (item.coverStart <= r[1] && r[0] <= item.coverEnd) {
+            for (int k = 0; k < keptItems.size(); k++) {
+                Item kept = keptItems.get(k);
+                if (item.coverStart <= kept.coverEnd
+                        && kept.coverStart <= item.coverEnd) {
+                    // 同号上/中/下是不同段，都保留
+                    if (item.coverStart == kept.coverStart
+                            && item.coverEnd == kept.coverEnd
+                            && item.orderHint > 0 && kept.orderHint > 0
+                            && item.orderHint != kept.orderHint) {
+                        continue;
+                    }
                     overlap = true;
                     break;
                 }
@@ -931,6 +941,7 @@ public final class ScanEngine {
                 }
             } else {
                 keptRanges.add(new int[]{item.coverStart, item.coverEnd});
+                keptItems.add(item);
             }
         }
         // 单章同号重复：正文缓存最长的一份为首选（没缓存时最早发现的）；
