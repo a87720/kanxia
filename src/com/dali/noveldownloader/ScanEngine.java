@@ -146,10 +146,7 @@ public final class ScanEngine {
         }
         SegmentInfo entryInfo = parseSegmentTitle(rawTitle, "");
         boolean entryIsSegment = entryInfo != null && entrySplit.size() >= 1;
-        int entryContentLen = NovelParser.extractContent(first.html)
-                .trim().length();
         boolean listingLike = totalSeg >= 2 && !entryHasHeadings
-                && entryContentLen < 2000
                 && (catalog.size() < 3 || largestSeg >= 3);
         if (!listingLike && !entryIsSegment && knownCore != null
                 && knownCore.trim().length() >= 2 && totalSeg >= 1) {
@@ -1538,22 +1535,8 @@ public final class ScanEngine {
             if (!hostOf(l.url).equalsIgnoreCase(host)) {
                 continue;
             }
-            String compactText = l.text.replaceAll("\\s+", "");
-            String compactCtx = l.context == null ? ""
-                    : l.context.replaceAll("\\s+", "");
-            if (compactText.startsWith("上一篇") || compactText.startsWith("下一篇")
-                    || compactText.startsWith("上一章") || compactText.startsWith("下一章")
-                    || compactCtx.startsWith("上一篇") || compactCtx.startsWith("下一篇")) {
-                continue;
-            }
             SegmentInfo info = parseSegmentLink(l.text, l.context);
             if (info == null) {
-                continue;
-            }
-            String coreCompact = info.core.replaceAll("\\s+", "");
-            if (coreCompact.startsWith("上一篇") || coreCompact.startsWith("下一篇")
-                    || coreCompact.startsWith("上一章")
-                    || coreCompact.startsWith("下一章")) {
                 continue;
             }
             addSegmentToGroups(groups, info, l.url, discovery);
