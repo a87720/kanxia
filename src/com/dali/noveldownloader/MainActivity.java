@@ -2140,7 +2140,8 @@ public class MainActivity extends Activity {
                     f.setLimits(2, 8000, 12000);
                     Fetcher.Result r = f.fetch(
                             "https://api.github.com/repos/a87720/kanxia"
-                                    + "/releases/latest");
+                                    + "/releases/latest?t="
+                                    + System.currentTimeMillis());
                     java.util.regex.Matcher tm = java.util.regex.Pattern
                             .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"")
                             .matcher(r.html);
@@ -2195,7 +2196,7 @@ public class MainActivity extends Activity {
                                             @Override
                                             public void onClick(
                                                     DialogInterface d, int w) {
-                                                downloadUpdate(fUrl);
+                                                downloadUpdate(fUrl + "?t=" + System.currentTimeMillis());
                                             }
                                         })
                                 .setNegativeButton("以后再说", null));
@@ -2272,6 +2273,19 @@ public class MainActivity extends Activity {
                     }
                     if (!out.exists() || out.length() < 100000) {
                         throw new java.io.IOException("下载不完整");
+                    }
+                    android.content.pm.PackageInfo info =
+                            getPackageManager().getPackageArchiveInfo(
+                                    out.getAbsolutePath(), 0);
+                    String cur = getPackageManager().getPackageInfo(
+                            getPackageName(), 0).versionName;
+                    if (info == null || info.versionName == null
+                            || !isNewerVersion(info.versionName, cur)) {
+                        out.delete();
+                        throw new java.io.IOException("下到的不是新版（"
+                                + (info == null ? "无法识别"
+                                        : info.versionName)
+                                + "），已删掉，请再点一次更新");
                     }
                 } catch (Exception e) {
                     error = e.getMessage() == null ? "下载失败" : e.getMessage();
