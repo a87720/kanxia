@@ -1249,6 +1249,8 @@ public final class ScanEngine {
             "(?<![0-9])(\\d{1,4})\\s*[-—~～]\\s*(\\d{1,4})(?![0-9])");
     private static final Pattern SEG_SINGLE_PAREN_RE = Pattern.compile(
             "[（(]\\s*(\\d{1,4})\\s*[）)]");
+    private static final Pattern SEG_NUM_ORDER_RE = Pattern.compile(
+            "[（(]\\s*(\\d{1,4})\\s*(上|中|下)\\s*[）)]");
     private static final Pattern SEG_ORDER_RE = Pattern.compile(
             "[（(]\\s*(续|完|全本|完结|上|中|下)\\s*[）)]"
                     + "|(续篇|下篇|上篇|中篇|完结篇)\\s*$");
@@ -1347,6 +1349,13 @@ public final class ScanEngine {
                 && num(m.group(2)) > num(m.group(1))) {
             info.start = num(m.group(1));
             info.end = num(m.group(2));
+            info.markerText = m.group(0);
+            rest = t.substring(0, m.start()) + " " + t.substring(m.end());
+        } else if ((m = SEG_NUM_ORDER_RE.matcher(t)).find()
+                && num(m.group(1)) >= 1) {
+            info.start = info.end = num(m.group(1));
+            info.orderLabel = m.group(2);
+            info.orderHint = orderHintOf(m.group(2));
             info.markerText = m.group(0);
             rest = t.substring(0, m.start()) + " " + t.substring(m.end());
         } else if ((m = SEG_SINGLE_PAREN_RE.matcher(t)).find()
