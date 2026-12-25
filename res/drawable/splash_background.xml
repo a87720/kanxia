@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动封面：图标同色黄底 #FFD800，毛笔「看下」+ 图标剪影居中 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FFD800" />
+        </shape>
+    </item>
+    <item>
+        <bitmap
+            android:src="@drawable/splash_foreground"
+            android:gravity="center" />
+    </item>
+</layer-list>
