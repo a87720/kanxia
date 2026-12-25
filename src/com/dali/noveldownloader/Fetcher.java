@@ -144,6 +144,9 @@ public final class Fetcher {
                 boolean limited = last instanceof HttpException
                         && (((HttpException) last).code == 403
                         || ((HttpException) last).code == 429);
+                if (limited) {
+                    cookies.clear();
+                }
                 sleepInterruptible(limited ? 1000L : 1500L * attempt);
             }
         }
