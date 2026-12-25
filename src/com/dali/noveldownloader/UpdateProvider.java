@@ -19,11 +19,7 @@ public class UpdateProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode)
             throws FileNotFoundException {
-        String name = uri.getLastPathSegment();
-        if (name == null || name.contains("/") || name.contains("..")) {
-            name = "kanxia.apk";
-        }
-        File f = new File(getContext().getCacheDir(), "update/" + name);
+        File f = new File(getContext().getCacheDir(), "update/kanxia.apk");
         if (!f.exists()) {
             throw new FileNotFoundException("update apk missing");
         }
@@ -39,17 +35,7 @@ public class UpdateProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] p, String s, String[] a,
                         String o) {
-        String name = uri.getLastPathSegment();
-        if (name == null || name.contains("/") || name.contains("..")) {
-            name = "kanxia.apk";
-        }
-        File f = new File(getContext().getCacheDir(), "update/" + name);
-        android.database.MatrixCursor cursor =
-                new android.database.MatrixCursor(new String[]{
-                        android.provider.OpenableColumns.DISPLAY_NAME,
-                        android.provider.OpenableColumns.SIZE});
-        cursor.addRow(new Object[]{name, f.exists() ? f.length() : 0});
-        return cursor;
+        return null;
     }
 
     @Override

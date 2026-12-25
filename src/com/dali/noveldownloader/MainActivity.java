@@ -759,6 +759,14 @@ public class MainActivity extends Activity {
         showPage(PAGE_DOWNLOAD);
 
         setContentView(rootFrame);
+        try {
+            java.io.File upd = new java.io.File(getCacheDir(), "update");
+            java.io.File[] olds = upd.listFiles();
+            if (olds != null) {
+                for (java.io.File f : olds) f.delete();
+            }
+        } catch (Exception ignored) {
+        }
         checkUpdate(false);
         if (savedInstanceState == null) {
             showSplashCover();
@@ -2216,7 +2224,7 @@ public class MainActivity extends Activity {
                                             @Override
                                             public void onClick(
                                                     DialogInterface d, int w) {
-                                                downloadUpdate(fUrl + "?t=" + System.currentTimeMillis(), fTag);
+                                                downloadUpdate(fUrl);
                                             }
                                         })
                                 .setNegativeButton("以后再说", null));
@@ -2245,7 +2253,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void downloadUpdate(final String url, final String tag) {
+    private void downloadUpdate(final String url) {
         Toast.makeText(this, "正在下载更新……", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -2294,19 +2302,6 @@ public class MainActivity extends Activity {
                     if (!out.exists() || out.length() < 100000) {
                         throw new java.io.IOException("下载不完整");
                     }
-                    android.content.pm.PackageInfo info =
-                            getPackageManager().getPackageArchiveInfo(
-                                    out.getAbsolutePath(), 0);
-                    String cur = getPackageManager().getPackageInfo(
-                            getPackageName(), 0).versionName;
-                    if (info == null || info.versionName == null
-                            || !isNewerVersion(info.versionName, cur)) {
-                        out.delete();
-                        throw new java.io.IOException("下到的不是新版（"
-                                + (info == null ? "无法识别"
-                                        : info.versionName)
-                                + "），已删掉，请再点一次更新");
-                    }
                 } catch (Exception e) {
                     error = e.getMessage() == null ? "下载失败" : e.getMessage();
                 }
@@ -2323,7 +2318,7 @@ public class MainActivity extends Activity {
                         Intent intent = new Intent(Intent.ACTION_VIEW);
                         intent.setDataAndType(Uri.parse(
                                 "content://com.dali.noveldownloader.update"
-                                        + "/kanxia-" + tag + ".apk"),
+                                        + "/kanxia.apk"),
                                 "application/vnd.android.package-archive");
                         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                                 | Intent.FLAG_ACTIVITY_NEW_TASK);
