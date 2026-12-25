@@ -229,10 +229,7 @@ public final class NovelParser {
         return m.find() ? stripInline(m.group(1)) : "";
     }
 
-    public static String pageTitle(String page) {
-        String name = cleanFileName(coreBookName(rawTitle(page)));
-        return name.length() == 0 ? "小说" : name;
-    }
+
 
     /**
      * 从页面标题里抽书名核心名：去掉分部范围（13-15）、第X-Y章、（续）、

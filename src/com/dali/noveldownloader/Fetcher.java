@@ -52,11 +52,7 @@ public final class Fetcher {
 
     public volatile boolean cancelled = false;
 
-    public void setCookie(String host, String cookie) {
-        if (host != null && cookie != null && cookie.length() > 0) {
-            cookies.put(host, cookie);
-        }
-    }
+
 
     public static String userAgent() {
         return UA;

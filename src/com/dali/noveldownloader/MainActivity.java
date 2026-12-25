@@ -970,18 +970,9 @@ public class MainActivity extends Activity {
     }
 
     /** 封面纯色填充（高饱和，无渐变）。 */
-    private GradientDrawable coverBg(int fill) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(8));
-        return d;
-    }
 
-    private static int shade(int color, float f) {
-        return Color.rgb((int) (Color.red(color) * f),
-                (int) (Color.green(color) * f),
-                (int) (Color.blue(color) * f));
-    }
+
+
 
     private void styleChip(Button b) {
         int block = ButtonColors.colorAt(buttonColorIndex(b));
@@ -1382,6 +1373,35 @@ public class MainActivity extends Activity {
                         adapter.notifyDataSetChanged();
                         updateSummary();
                     }
+                }
+            });
+            row.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    if (running) return true;
+                    final EditText input = new EditText(MainActivity.this);
+                    input.setText(item.title);
+                    input.setSelection(input.getText().length());
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("改章节名")
+                            .setView(input)
+                            .setPositiveButton("确定",
+                                    new DialogInterface.OnClickListener() {
+                                        @Override
+                                        public void onClick(
+                                                DialogInterface d, int w) {
+                                            String name = input.getText()
+                                                    .toString().trim();
+                                            if (name.length() > 0) {
+                                                item.title = name;
+                                                adapter.notifyDataSetChanged();
+                                                updateSummary();
+                                            }
+                                        }
+                                    })
+                            .setNegativeButton("取消", null)
+                            .show();
+                    return true;
                 }
             });
             String label = itemLabel(item);
@@ -4198,34 +4218,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String bookSubLabel(Shelf.Book book) {
-        StringBuilder sb = new StringBuilder();
-        if (!book.started()) {
-            sb.append("未读");
-        } else if (book.percent >= 100) {
-            sb.append("已读完");
-        } else {
-            sb.append("读到第").append(book.chapterIndex + 1).append("章");
-            if (book.chapterCount > 0) {
-                sb.append("/共").append(book.chapterCount).append("章");
-            }
-            sb.append(" · ").append(book.percent).append("%");
-        }
-        if (book.segmentCount > 0) {
-            sb.append(" · ").append(book.segmentCount).append("段");
-        }
-        if (book.charCount > 0) {
-            sb.append(" · 约").append(formatChars(book.charCount));
-        } else if (book.fileSize > 0) {
-            sb.append(" · ").append(formatSize(book.fileSize));
-        }
-        long when = book.lastReadAt > 0 ? book.lastReadAt : book.addedAt;
-        if (when > 0) {
-            sb.append(" · ").append(new SimpleDateFormat(
-                    "yyyy-MM-dd", Locale.CHINA).format(new Date(when)));
-        }
-        return sb.toString();
-    }
+
 
     private String formatChars(long chars) {
         if (chars >= 10000) {
