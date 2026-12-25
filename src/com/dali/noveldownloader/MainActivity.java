@@ -2633,7 +2633,7 @@ public class MainActivity extends Activity {
                     java.util.List<String> tries =
                             new java.util.ArrayList<String>();
                     tries.add(useUrl);
-                    if (useUrl.contains("cool18.com/search.php")) {
+                    if (useUrl.contains("cool18.com")) {
                         tries.add(ScanEngine.cool18SearchUrl(
                                 useUrl, keyword, 1, true));
                         tries.add(useUrl.replace("://www.cool18.com",
@@ -2670,7 +2670,7 @@ public class MainActivity extends Activity {
                             new java.util.HashSet<String>();
                     collectSearchHits(links, host, hits, seen);
                     // 自动连抓后续页合并（cool18 用 &p=页码，最多 6 页）
-                    if (useUrl.contains("cool18.com/search.php")) {
+                    if (useUrl.contains("cool18.com")) {
                         for (int pageNo = 2; pageNo <= 6; pageNo++) {
                             int before = hits.size();
                             try {
