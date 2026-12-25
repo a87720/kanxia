@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 /**
  * 扫描引擎（纯 Java，可离线自测）：只读页面列清单，不写任何文件。
  *
- * 入口形态（v1.2 按用户截图纠正：同书名、不同章节段、不同链接）：
+ * 入口形态（v1.2 按大力截图纠正：同书名、不同章节段、不同链接）：
  * A. 搜索结果/列表页：一页里同书名多段链接，按核心名+作者分组，
  *    段清单按范围升序（页面倒序也排正），多本书先选书再列段，分页翻全。
  * B. 单个章节段帖子：解析书名后自动站内搜索找同名其他段。cool18
@@ -1535,8 +1535,22 @@ public final class ScanEngine {
             if (!hostOf(l.url).equalsIgnoreCase(host)) {
                 continue;
             }
+            String compactText = l.text.replaceAll("\\s+", "");
+            String compactCtx = l.context == null ? ""
+                    : l.context.replaceAll("\\s+", "");
+            if (compactText.startsWith("上一篇") || compactText.startsWith("下一篇")
+                    || compactText.startsWith("上一章") || compactText.startsWith("下一章")
+                    || compactCtx.startsWith("上一篇") || compactCtx.startsWith("下一篇")) {
+                continue;
+            }
             SegmentInfo info = parseSegmentLink(l.text, l.context);
             if (info == null) {
+                continue;
+            }
+            String coreCompact = info.core.replaceAll("\\s+", "");
+            if (coreCompact.startsWith("上一篇") || coreCompact.startsWith("下一篇")
+                    || coreCompact.startsWith("上一章")
+                    || coreCompact.startsWith("下一章")) {
                 continue;
             }
             addSegmentToGroups(groups, info, l.url, discovery);
