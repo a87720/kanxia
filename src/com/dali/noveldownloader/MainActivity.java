@@ -266,6 +266,8 @@ public class MainActivity extends Activity {
     private TextView readerBody;
     private TextView readerProgressText;
     private android.widget.SeekBar readerSeekBar;
+    private int readerTotalPages = 1;
+    private double readerCharsPerPage = 500;
     private ScrollView readerScroll;
     private Button readerPrevBtn;
     private Button readerNextBtn;
@@ -4010,12 +4012,18 @@ public class MainActivity extends Activity {
                             android.widget.SeekBar sb) {
                         if (readingChapters == null
                                 || readingChapters.isEmpty()) return;
-                        int idx = (int) ((long) sb.getProgress()
-                                * readingChapters.size() / 1000);
-                        if (idx >= readingChapters.size()) {
-                            idx = readingChapters.size() - 1;
+                        int page = Math.max(1, sb.getProgress());
+                        long target = (long) ((page - 1)
+                                * readerCharsPerPage);
+                        long acc = 0;
+                        for (int i = 0; i < readingChapters.size(); i++) {
+                            int len = readingChapters.get(i).body.length();
+                            if (target < acc + len) {
+                                gotoChapter(i, (int) (target - acc), 0);
+                                break;
+                            }
+                            acc += len;
                         }
-                        gotoChapter(idx, 0, 0);
                         setReaderBarsVisible(true, true);
                     }
                 });
@@ -4890,14 +4898,17 @@ public class MainActivity extends Activity {
                     + chapLen * readingPage / readingPages.size())
                     / charsPerPage);
             if (curPage > totalPages) curPage = totalPages;
+            readerTotalPages = totalPages;
+            readerCharsPerPage = charsPerPage;
+            if (readerSeekBar != null) {
+                readerSeekBar.setMax(totalPages);
+                readerSeekBar.setProgress(curPage);
+            }
             sb.append(" · 第").append(curPage).append("/")
                     .append(totalPages).append("页");
         }
         sb.append(" · ").append(pct).append("%");
         readerProgressText.setText(sb.toString());
-        if (readerSeekBar != null) {
-            readerSeekBar.setProgress(pct * 10);
-        }
         if (readerProgressOverlay != null) {
             readerProgressOverlay.setText(pct + "%");
         }
