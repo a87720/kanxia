@@ -2159,46 +2159,99 @@ public class MainActivity extends Activity {
                                             Toast.LENGTH_SHORT).show();
                                     return;
                                 }
-                                int mode = naming.getCheckedRadioButtonId();
-                                if (mode == 4) {
-                                    String name = nameIn.getText()
-                                            .toString().trim();
-                                    if (name.length() == 0) {
-                                        Toast.makeText(MainActivity.this,
-                                                "站点名要填",
-                                                Toast.LENGTH_SHORT).show();
-                                        return;
-                                    }
-                                    addSite(name, tpl);
-                                } else if (mode == 2) {
+                                final int mode =
+                                        naming.getCheckedRadioButtonId();
+                                final String manualName = nameIn.getText()
+                                        .toString().trim();
+                                if (mode == 4 && manualName.length() == 0) {
                                     Toast.makeText(MainActivity.this,
-                                            "正在抓取站点标题……",
+                                            "站点名要填",
                                             Toast.LENGTH_SHORT).show();
-                                    new Thread(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            final String name =
-                                                    fetchSiteTitle(tpl);
-                                            runOnUiThread(new Runnable() {
-                                                @Override
-                                                public void run() {
-                                                    addSite(name.length() > 0
-                                                            ? name
-                                                            : siteNameByHost(
-                                                                    tpl, false),
-                                                            tpl);
-                                                }
-                                            });
-                                        }
-                                    }).start();
-                                } else {
-                                    addSite(siteNameByHost(tpl, mode == 3),
-                                            tpl);
+                                    return;
                                 }
+                                Toast.makeText(MainActivity.this,
+                                        "正在识别搜索方式……",
+                                        Toast.LENGTH_SHORT).show();
+                                new Thread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        final String resolved =
+                                                tpl.contains("{q}") ? tpl
+                                                : discoverSearchTemplate(tpl);
+                                        String name;
+                                        if (mode == 4) {
+                                            name = manualName;
+                                        } else if (mode == 2) {
+                                            name = fetchSiteTitle(tpl);
+                                            if (name.length() == 0) {
+                                                name = siteNameByHost(
+                                                        tpl, false);
+                                            }
+                                        } else {
+                                            name = siteNameByHost(
+                                                    tpl, mode == 3);
+                                        }
+                                        final String finalName = name;
+                                        runOnUiThread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (resolved.length() == 0) {
+                                                    Toast.makeText(
+                                                            MainActivity.this,
+                                                            "没找到搜索框，"
+                                                            + "请粘搜索结果页网址"
+                                                            + "并把关键词换成 {q}",
+                                                            Toast.LENGTH_LONG)
+                                                            .show();
+                                                    return;
+                                                }
+                                                addSite(finalName, resolved);
+                                            }
+                                        });
+                                    }
+                                }).start();
                             }
                         })
                 .setNegativeButton("取消", null)
                 );
+    }
+
+    /** 网址没写 {q} 时抓页面找搜索表单，拼成带 {q} 的模板。 */
+    private String discoverSearchTemplate(String tpl) {
+        try {
+            String url = tpl.startsWith("http") ? tpl : "https://" + tpl;
+            Fetcher f = new Fetcher();
+            f.setLimits(2, 8000, 12000);
+            Fetcher.Result page = f.fetch(url);
+            ScanEngine.SearchForm form = ScanEngine.findSearchForm(
+                    page.html, page.finalUrl, page.charset);
+            if (form == null || !"get".equals(form.method)
+                    || form.keywordField.length() == 0) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder(form.action);
+            sb.append(form.action.contains("?") ? "&" : "?");
+            boolean first = true;
+            java.util.Set<String> keys =
+                    new java.util.LinkedHashSet<String>(form.params.keySet());
+            keys.add(form.keywordField);
+            for (String k : keys) {
+                if (!first) sb.append("&");
+                first = false;
+                sb.append(java.net.URLEncoder.encode(k, "UTF-8"))
+                        .append("=");
+                if (k.equals(form.keywordField)) {
+                    sb.append("{q}");
+                } else {
+                    String v = form.params.get(k);
+                    sb.append(java.net.URLEncoder.encode(
+                            v == null ? "" : v, "UTF-8"));
+                }
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void addSite(String name, String tpl) {
@@ -2272,7 +2325,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "正在忙，等一下", Toast.LENGTH_SHORT).show();
             return;
         }
-        String tpl = sites.get(currentSite)[1];
+        final String tpl = sites.get(currentSite)[1];
         String enc;
         try {
             enc = java.net.URLEncoder.encode(keyword, "UTF-8");
@@ -2290,10 +2343,33 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 try {
+                    String useUrl = searchUrl;
+                    if (!tpl.contains("{q}")) {
+                        String discovered = discoverSearchTemplate(tpl);
+                        if (discovered.length() > 0) {
+                            String enc2;
+                            try {
+                                enc2 = java.net.URLEncoder.encode(
+                                        keyword, "UTF-8");
+                            } catch (Exception e) {
+                                enc2 = keyword;
+                            }
+                            useUrl = discovered.replace("{q}", enc2);
+                            final String fixed = discovered;
+                            ui.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    sites.get(currentSite)[1] = fixed;
+                                    saveSites();
+                                }
+                            });
+                            log("已自动识别搜索方式：" + discovered);
+                        }
+                    }
                     Fetcher f = new Fetcher();
                     f.setLimits(2, 8000, 12000);
                     long t0 = System.currentTimeMillis();
-                    Fetcher.Result page = f.fetch(searchUrl);
+                    Fetcher.Result page = f.fetch(useUrl);
                     log("搜索页返回，用时 "
                             + ((System.currentTimeMillis() - t0) / 1000)
                             + " 秒，正在整理结果……");
@@ -2308,10 +2384,34 @@ public class MainActivity extends Activity {
                         NovelParser.Link l = links.get(i);
                         String text = l.text.trim();
                         if (text.length() < 2 || text.length() > 90) continue;
+                        String linkHost;
                         try {
-                            if (!new java.net.URL(l.url).getHost()
-                                    .equalsIgnoreCase(host)) continue;
+                            linkHost = new java.net.URL(l.url).getHost();
                         } catch (Exception e) {
+                            continue;
+                        }
+                        boolean engine = host.contains("google.")
+                                || host.contains("bing.")
+                                || host.contains("baidu.");
+                        if (engine && l.url.contains("/url?")) {
+                            String q = null;
+                            for (String pair : l.url.substring(
+                                    l.url.indexOf('?') + 1).split("&")) {
+                                if (pair.startsWith("q=")
+                                        || pair.startsWith("url=")) {
+                                    try {
+                                        q = java.net.URLDecoder.decode(
+                                                pair.substring(
+                                                        pair.indexOf('=') + 1),
+                                                "UTF-8");
+                                    } catch (Exception e) {
+                                        q = null;
+                                    }
+                                }
+                            }
+                            if (q == null || !q.startsWith("http")) continue;
+                            l = new NovelParser.Link(q, l.text);
+                        } else if (!linkHost.equalsIgnoreCase(host)) {
                             continue;
                         }
                         if (seen.contains(l.url)) continue;
