@@ -144,7 +144,7 @@ public final class Fetcher {
                 boolean limited = last instanceof HttpException
                         && (((HttpException) last).code == 403
                         || ((HttpException) last).code == 429);
-                sleepInterruptible(limited ? 8000L * attempt : 1500L * attempt);
+                sleepInterruptible(limited ? 1000L : 1500L * attempt);
             }
         }
         throw last == null ? new IOException("抓取失败：" + url) : last;
@@ -204,6 +204,11 @@ public final class Fetcher {
                     continue;
                 }
                 if (code != 200) {
+                    String mitigated = conn.getHeaderField("Cf-Mitigated");
+                    if (code == 403 && mitigated != null
+                            && mitigated.contains("challenge")) {
+                        throw new IOException("这个网站有人机验证，软件抓不了，换个站吧");
+                    }
                     throw new HttpException(code, url);
                 }
                 String charset = charsetOf(conn.getContentType());
