@@ -141,10 +141,11 @@ public final class Fetcher {
                 if (e.code == 404 || e.code == 410) {
                     throw e;
                 }
-                if ((e.code == 403 || e.code == 503) && challengeHandler != null
-                        && !challengeTried) {
-                    challengeTried = true;
+                if ((e.code == 403 || e.code == 503) && challengeHandler != null) {
                     String cookie = challengeHandler.solve(url);
+                    if (cookie != null && cookie.trim().startsWith("<")) {
+                        return new Result(cookie, url);
+                    }
                     if (cookie != null && cookie.length() > 0) {
                         try {
                             setCookie(new URL(url).getHost(), cookie);
