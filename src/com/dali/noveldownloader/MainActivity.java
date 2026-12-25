@@ -1966,7 +1966,16 @@ public class MainActivity extends Activity {
         t.start();
     }
 
-    /** 403 人机验证：弹 WebView 让用户过验证，拿到 Cookie 后自动继续。 */
+    private static String unescapeJs(String v) {
+        if (v == null || "null".equals(v)) return null;
+        try {
+            return new org.json.JSONArray("[" + v + "]").getString(0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 403 人机验证：弹 WebView 过验证，直接取页面 HTML 继续。 */
     private Fetcher.ChallengeHandler challengeHandler() {
         return new Fetcher.ChallengeHandler() {
             @Override
@@ -2021,10 +2030,15 @@ public class MainActivity extends Activity {
                                 .setOnClickListener(new View.OnClickListener() {
                                     @Override
                                     public void onClick(View v) {
-                                        String cookie = CookieManager
-                                                .getInstance().getCookie(url);
-                                        result[0] = cookie == null ? "" : cookie;
-                                        dialog.dismiss();
+                                        web.evaluateJavascript(
+                                        "(function(){return document.documentElement.outerHTML;})()",
+                                        new android.webkit.ValueCallback<String>() {
+                                            @Override
+                                            public void onReceiveValue(String val) {
+                                                result[0] = unescapeJs(val);
+                                                dialog.dismiss();
+                                            }
+                                        });
                                     }
                                 });
                         web.loadUrl(url);
@@ -2040,11 +2054,16 @@ public class MainActivity extends Activity {
                                 }
                                 String cookie = CookieManager.getInstance()
                                         .getCookie(url);
-                                if (pageOk[0] || (cookie != null
-                                        && cookie.contains("cf_clearance"))) {
-                                    cookie = cookie == null ? "" : cookie;
-                                    result[0] = cookie;
-                                    dialog.dismiss();
+                                if (pageOk[0]) {
+                                    web.evaluateJavascript(
+                                        "(function(){return document.documentElement.outerHTML;})()",
+                                        new android.webkit.ValueCallback<String>() {
+                                            @Override
+                                            public void onReceiveValue(String v) {
+                                                result[0] = unescapeJs(v);
+                                                dialog.dismiss();
+                                            }
+                                        });
                                     return;
                                 }
                                 poll.postDelayed(this, 1000);
