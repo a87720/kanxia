@@ -1966,126 +1966,10 @@ public class MainActivity extends Activity {
         t.start();
     }
 
-    private static String unescapeJs(String v) {
-        if (v == null || "null".equals(v)) return null;
-        try {
-            return new org.json.JSONArray("[" + v + "]").getString(0);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** 403 人机验证：弹 WebView 过验证，直接取页面 HTML 继续。 */
-    private Fetcher.ChallengeHandler challengeHandler() {
-        return new Fetcher.ChallengeHandler() {
-            @Override
-            public String solve(final String url) {
-                final java.util.concurrent.CountDownLatch latch =
-                        new java.util.concurrent.CountDownLatch(1);
-                final String[] result = {null};
-                ui.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        log("网站要人机验证，已弹出验证页，过完自动继续…");
-                        final WebView web = new WebView(MainActivity.this);
-                        android.webkit.WebSettings ws = web.getSettings();
-                        ws.setJavaScriptEnabled(true);
-                        ws.setDomStorageEnabled(true);
-                        ws.setUserAgentString(Fetcher.userAgent());
-                        CookieManager.getInstance().setAcceptCookie(true);
-                        CookieManager.getInstance()
-                                .setAcceptThirdPartyCookies(web, true);
-                        final boolean[] pageOk = {false};
-                        web.setWebViewClient(new WebViewClient() {
-                            @Override
-                            public void onPageFinished(WebView view, String u) {
-                                String t = view.getTitle();
-                                if (t != null && !t.contains("Just a moment")
-                                        && !t.contains("Attention Required")
-                                        && !t.contains("请稍候")) {
-                                    pageOk[0] = true;
-                                }
-                            }
-                        });
-                        final AlertDialog dialog = new AlertDialog.Builder(
-                                MainActivity.this, darkMode
-                                ? android.R.style.Theme_Material_Dialog_Alert
-                                : android.R.style.Theme_Material_Light_Dialog_Alert)
-                                .setTitle("人机验证")
-                                .setMessage("页面出来了就点继续。")
-                                .setView(web)
-                                .setPositiveButton("继续", null)
-                                .setNegativeButton("取消", null)
-                                .create();
-                        dialog.setOnDismissListener(
-                                new DialogInterface.OnDismissListener() {
-                                    @Override
-                                    public void onDismiss(DialogInterface d) {
-                                        latch.countDown();
-                                    }
-                                });
-                        styleDialogButtons(dialog);
-                        dialog.show();
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                                .setOnClickListener(new View.OnClickListener() {
-                                    @Override
-                                    public void onClick(View v) {
-                                        web.evaluateJavascript(
-                                        "(function(){return document.documentElement.outerHTML;})()",
-                                        new android.webkit.ValueCallback<String>() {
-                                            @Override
-                                            public void onReceiveValue(String val) {
-                                                result[0] = unescapeJs(val);
-                                                dialog.dismiss();
-                                            }
-                                        });
-                                    }
-                                });
-                        web.loadUrl(url);
-                        // 轮询 cf_clearance，拿到就关窗继续
-                        final android.os.Handler poll =
-                                new android.os.Handler(
-                                        android.os.Looper.getMainLooper());
-                        poll.postDelayed(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (!dialog.isShowing()) {
-                                    return;
-                                }
-                                String cookie = CookieManager.getInstance()
-                                        .getCookie(url);
-                                if (pageOk[0]) {
-                                    web.evaluateJavascript(
-                                        "(function(){return document.documentElement.outerHTML;})()",
-                                        new android.webkit.ValueCallback<String>() {
-                                            @Override
-                                            public void onReceiveValue(String v) {
-                                                result[0] = unescapeJs(v);
-                                                dialog.dismiss();
-                                            }
-                                        });
-                                    return;
-                                }
-                                poll.postDelayed(this, 1000);
-                            }
-                        }, 1000);
-                    }
-                });
-                try {
-                    latch.await(5, java.util.concurrent.TimeUnit.MINUTES);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return result[0];
-            }
-        };
-    }
-
     private void scanInBackground(String url, boolean join) {
         PowerManager.WakeLock wakeLock = acquireWakeLock();
         try {
             fetcher = new Fetcher();
-            fetcher.challengeHandler = challengeHandler();
             fetcher.setReferer(url);
             final boolean[] firstFetch = {true};
             ScanEngine.FormPageSource source = new ScanEngine.FormPageSource() {
@@ -2367,7 +2251,6 @@ public class MainActivity extends Activity {
         DlState st = loadDlState(signature);
         try {
             fetcher = new Fetcher();
-            fetcher.challengeHandler = challengeHandler();
             if (st != null && st.complete) {
                 log("这份选择上次已下载完，这次重新下载一份新的（不覆盖旧文件）。");
                 deleteQuietly(temp);
