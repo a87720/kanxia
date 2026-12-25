@@ -383,9 +383,11 @@ public class MainActivity extends Activity {
                 checkUpdate(true);
             }
         });
-        titleRow.addView(updateBtn, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams updateParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        updateParams.rightMargin = dp(8);
+        titleRow.addView(updateBtn, updateParams);
         themeBtn = makeButton("", false, true);
         themeBtn.setTextSize(13);
         themeBtn.setMinHeight(dp(40));
@@ -2568,18 +2570,34 @@ public class MainActivity extends Activity {
                     Fetcher f = new Fetcher();
                     f.setLimits(3, 6000, 10000);
                     long t0 = System.currentTimeMillis();
-                    Fetcher.Result page;
-                    try {
-                        page = f.fetch(useUrl);
-                    } catch (Exception firstErr) {
-                        if (!useUrl.contains("cool18.com/search.php")) {
-                            throw firstErr;
+                    Fetcher.Result page = null;
+                    java.util.List<String> tries =
+                            new java.util.ArrayList<String>();
+                    tries.add(useUrl);
+                    if (useUrl.contains("cool18.com/search.php")) {
+                        tries.add(ScanEngine.cool18SearchUrl(
+                                useUrl, keyword, 1, true));
+                        tries.add(useUrl.replace("://www.cool18.com",
+                                "://cool18.com"));
+                        tries.add(useUrl.replace("https://", "http://"));
+                    }
+                    Exception lastErr = null;
+                    for (int i = 0; i < tries.size(); i++) {
+                        try {
+                            page = f.fetch(tries.get(i));
+                            break;
+                        } catch (Exception e) {
+                            lastErr = e;
+                            if (i + 1 < tries.size()) {
+                                log("第 " + (i + 1) + " 条线路失败（"
+                                        + e.getMessage() + "），换下一条……");
+                            }
                         }
-                        log("主搜索接口失败（" + firstErr.getMessage()
-                                + "），换旧接口重试……");
-                        String legacy = ScanEngine.cool18SearchUrl(
-                                useUrl, keyword, 1, true);
-                        page = f.fetch(legacy);
+                    }
+                    if (page == null) {
+                        throw lastErr == null
+                                ? new java.io.IOException("搜索失败")
+                                : lastErr;
                     }
                     log("搜索页返回，用时 "
                             + ((System.currentTimeMillis() - t0) / 1000)
