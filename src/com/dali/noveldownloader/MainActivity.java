@@ -4866,8 +4866,24 @@ public class MainActivity extends Activity {
                 .append(readingChapters.size()).append("章");
         if (readerSettings.mode != ReaderPaging.MODE_SCROLL
                 && readingPages != null && !readingPages.isEmpty()) {
-            sb.append(" · 第").append(readingPage + 1).append("/")
-                    .append(readingPages.size()).append("页");
+            long totalChars = 0;
+            long beforeChars = 0;
+            for (int i = 0; i < readingChapters.size(); i++) {
+                int len = readingChapters.get(i).body.length();
+                totalChars += len;
+                if (i < readingChapter) beforeChars += len;
+            }
+            int chapLen = Math.max(1,
+                    readingChapters.get(readingChapter).body.length());
+            double charsPerPage = (double) chapLen / readingPages.size();
+            int totalPages = Math.max(1,
+                    (int) Math.round(totalChars / charsPerPage));
+            int curPage = 1 + (int) ((beforeChars
+                    + chapLen * readingPage / readingPages.size())
+                    / charsPerPage);
+            if (curPage > totalPages) curPage = totalPages;
+            sb.append(" · 第").append(curPage).append("/")
+                    .append(totalPages).append("页");
         }
         sb.append(" · ").append(pct).append("%");
         readerProgressText.setText(sb.toString());
