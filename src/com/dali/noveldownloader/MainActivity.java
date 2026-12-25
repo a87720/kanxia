@@ -2109,38 +2109,157 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
-        final EditText nameIn = makeInput("站点名，如 ibbs", 15);
         final EditText urlIn = makeInput(
                 "搜索网址，关键词处写 {q}", 14);
         urlIn.setHint("如 https://example.com/search?q={q}");
-        box.addView(nameIn);
+        final EditText nameIn = makeInput("站点名（自己填时才需要）", 15);
+        final android.widget.RadioGroup naming =
+                new android.widget.RadioGroup(this);
+        String[] labels = {"按域名命名", "按标题命名（自动抓取）",
+                "按前缀命名", "自己填名字"};
+        for (int i = 0; i < labels.length; i++) {
+            android.widget.RadioButton rb =
+                    new android.widget.RadioButton(this);
+            rb.setText(labels[i]);
+            rb.setTextSize(15);
+            rb.setTextColor(darkMode ? 0xFFF2F2F2 : 0xFF111111);
+            rb.setId(i + 1);
+            naming.addView(rb);
+        }
+        naming.check(1);
+        nameIn.setVisibility(View.GONE);
+        naming.setOnCheckedChangeListener(
+                new android.widget.RadioGroup.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(
+                            android.widget.RadioGroup g, int id) {
+                        nameIn.setVisibility(id == 4
+                                ? View.VISIBLE : View.GONE);
+                    }
+                });
         box.addView(urlIn);
+        box.addView(naming);
+        box.addView(nameIn);
         showStyled(new AlertDialog.Builder(this, darkMode
                 ? android.R.style.Theme_Material_Dialog_Alert
                 : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setTitle("添加站点")
                 .setMessage("在浏览器里搜一次，把搜索结果页网址复制过来，"
-                        + "把关键词换成 {q}。")
+                        + "把关键词换成 {q}。名字选一种方式自动生成。")
                 .setView(box)
                 .setPositiveButton("保存",
                         new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface d, int w) {
-                                String name = nameIn.getText().toString().trim();
-                                String tpl = urlIn.getText().toString().trim();
-                                if (name.length() == 0 || tpl.length() == 0) {
+                                final String tpl = urlIn.getText()
+                                        .toString().trim();
+                                if (tpl.length() == 0) {
                                     Toast.makeText(MainActivity.this,
-                                            "站点名和搜索网址都要填",
+                                            "搜索网址要填",
                                             Toast.LENGTH_SHORT).show();
                                     return;
                                 }
-                                sites.add(new String[]{name, tpl});
-                                currentSite = sites.size() - 1;
-                                saveSites();
+                                int mode = naming.getCheckedRadioButtonId();
+                                if (mode == 4) {
+                                    String name = nameIn.getText()
+                                            .toString().trim();
+                                    if (name.length() == 0) {
+                                        Toast.makeText(MainActivity.this,
+                                                "站点名要填",
+                                                Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    addSite(name, tpl);
+                                } else if (mode == 2) {
+                                    Toast.makeText(MainActivity.this,
+                                            "正在抓取站点标题……",
+                                            Toast.LENGTH_SHORT).show();
+                                    new Thread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            final String name =
+                                                    fetchSiteTitle(tpl);
+                                            runOnUiThread(new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    addSite(name.length() > 0
+                                                            ? name
+                                                            : siteNameByHost(
+                                                                    tpl, false),
+                                                            tpl);
+                                                }
+                                            });
+                                        }
+                                    }).start();
+                                } else {
+                                    addSite(siteNameByHost(tpl, mode == 3),
+                                            tpl);
+                                }
                             }
                         })
                 .setNegativeButton("取消", null)
                 );
+    }
+
+    private void addSite(String name, String tpl) {
+        for (int i = 0; i < sites.size(); i++) {
+            if (sites.get(i)[1].equals(tpl)) {
+                sites.get(i)[0] = name;
+                currentSite = i;
+                saveSites();
+                Toast.makeText(this, "已更新站点：" + name,
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        sites.add(new String[]{name, tpl});
+        currentSite = sites.size() - 1;
+        saveSites();
+        Toast.makeText(this, "已添加站点：" + name,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    /** prefixOnly=true 只取域名第一段，如 cool18；否则取完整域名。 */
+    private String siteNameByHost(String tpl, boolean prefixOnly) {
+        try {
+            String host = new java.net.URL(
+                    tpl.replace("{q}", "test")).getHost();
+            if (host == null || host.length() == 0) return "站点";
+            if (host.startsWith("www.")) host = host.substring(4);
+            if (prefixOnly) {
+                int dot = host.indexOf('.');
+                if (dot > 0) host = host.substring(0, dot);
+            }
+            return host;
+        } catch (Exception e) {
+            return "站点";
+        }
+    }
+
+    /** 抓站点首页标题作名字，抓不到返回空串由域名兜底。 */
+    private String fetchSiteTitle(String tpl) {
+        try {
+            java.net.URL u = new java.net.URL(tpl.replace("{q}", "test"));
+            String home = u.getProtocol() + "://" + u.getHost()
+                    + (u.getPort() > 0 ? ":" + u.getPort() : "") + "/";
+            Fetcher.Result r = new Fetcher().fetch(home);
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?is)<title[^>]*>(.*?)</title>")
+                    .matcher(r.html);
+            if (!m.find()) return "";
+            String title = m.group(1)
+                    .replaceAll("(?is)<[^>]+>", " ")
+                    .replace("&amp;", "&").replace("&nbsp;", " ")
+                    .replaceAll("\\s+", " ").trim();
+            String[] parts = title.split("[-_|\\u2013\\u2014]");
+            if (parts.length > 0 && parts[0].trim().length() >= 2) {
+                title = parts[0].trim();
+            }
+            if (title.length() > 16) title = title.substring(0, 16);
+            return title;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void startSiteSearch() {
