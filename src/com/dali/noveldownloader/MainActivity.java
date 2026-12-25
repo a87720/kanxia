@@ -2291,7 +2291,12 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     Fetcher f = new Fetcher();
+                    f.setLimits(2, 8000, 12000);
+                    long t0 = System.currentTimeMillis();
                     Fetcher.Result page = f.fetch(searchUrl);
+                    log("搜索页返回，用时 "
+                            + ((System.currentTimeMillis() - t0) / 1000)
+                            + " 秒，正在整理结果……");
                     java.util.List<NovelParser.Link> links =
                             NovelParser.extractLinks(page.html, page.finalUrl);
                     String host = new java.net.URL(page.finalUrl).getHost();

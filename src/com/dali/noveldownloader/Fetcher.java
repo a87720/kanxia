@@ -62,6 +62,14 @@ public final class Fetcher {
         return UA;
     }
     private String referer = null;
+    private int maxAttempts = 5;
+    private int connectTimeoutMs = 15000;
+    private int readTimeoutMs = 20000;
+    public void setLimits(int attempts, int connectMs, int readMs) {
+        maxAttempts = Math.max(1, attempts);
+        connectTimeoutMs = connectMs;
+        readTimeoutMs = readMs;
+    }
     private final Map<String, String> cookies = new HashMap<String, String>();
 
     public void setReferer(String referer) {
@@ -123,7 +131,7 @@ public final class Fetcher {
     private Result fetchWithRetry(String url, String method, byte[] body,
                                   String contentType) throws IOException {
         IOException last = null;
-        for (int attempt = 1; attempt <= 5; attempt++) {
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             if (cancelled) {
                 throw new IOException("已停止");
             }
@@ -140,7 +148,7 @@ public final class Fetcher {
                 // 某些网络栈异常以 RuntimeException 抛出，同样按失败重试
                 last = new IOException("网络异常：" + e.getMessage());
             }
-            if (attempt < 5) {
+            if (attempt < maxAttempts) {
                 boolean limited = last instanceof HttpException
                         && (((HttpException) last).code == 403
                         || ((HttpException) last).code == 429);
@@ -163,8 +171,8 @@ public final class Fetcher {
             try {
                 conn = (HttpURLConnection) new URL(url).openConnection();
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(20000);
+                conn.setConnectTimeout(connectTimeoutMs);
+                conn.setReadTimeout(readTimeoutMs);
                 conn.setRequestProperty("User-Agent", UA);
                 conn.setRequestProperty("Accept",
                         "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
