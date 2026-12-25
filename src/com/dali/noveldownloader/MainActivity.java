@@ -2516,6 +2516,51 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void collectSearchHits(java.util.List<NovelParser.Link> links,
+                                   String host,
+                                   java.util.List<NovelParser.Link> hits,
+                                   java.util.Set<String> seen) {
+        for (int i = 0; i < links.size() && hits.size() < 300; i++) {
+            NovelParser.Link l = links.get(i);
+            String text = l.text.trim();
+            if (text.length() < 2 || text.length() > 90) continue;
+            String linkHost;
+            try {
+                linkHost = new java.net.URL(l.url).getHost();
+            } catch (Exception e) {
+                continue;
+            }
+            boolean engine = host.contains("google.")
+                    || host.contains("bing.") || host.contains("baidu.");
+            if (engine && l.url.contains("/url?")) {
+                String q = null;
+                for (String pair : l.url.substring(
+                        l.url.indexOf('?') + 1).split("&")) {
+                    if (pair.startsWith("q=") || pair.startsWith("url=")) {
+                        try {
+                            q = java.net.URLDecoder.decode(
+                                    pair.substring(pair.indexOf('=') + 1),
+                                    "UTF-8");
+                        } catch (Exception e) {
+                            q = null;
+                        }
+                    }
+                }
+                if (q == null || !q.startsWith("http")) continue;
+                l = new NovelParser.Link(q, l.text);
+            } else if (!linkHost.equalsIgnoreCase(host)) {
+                continue;
+            }
+            if (seen.contains(l.url)) continue;
+            String compact = text.replaceAll("\\s+", "");
+            if (compact.equals("首页") || compact.equals("登录")
+                    || compact.equals("注册")
+                    || compact.contains("下一页")) continue;
+            seen.add(l.url);
+            hits.add(l);
+        }
+    }
+
     private void startSiteSearch() {
         final String keyword = keywordInput.getText().toString().trim();
         if (keyword.length() == 0) {
@@ -2609,47 +2654,25 @@ public class MainActivity extends Activity {
                             new java.util.ArrayList<NovelParser.Link>();
                     java.util.Set<String> seen =
                             new java.util.HashSet<String>();
-                    for (int i = 0; i < links.size() && hits.size() < 50; i++) {
-                        NovelParser.Link l = links.get(i);
-                        String text = l.text.trim();
-                        if (text.length() < 2 || text.length() > 90) continue;
-                        String linkHost;
-                        try {
-                            linkHost = new java.net.URL(l.url).getHost();
-                        } catch (Exception e) {
-                            continue;
-                        }
-                        boolean engine = host.contains("google.")
-                                || host.contains("bing.")
-                                || host.contains("baidu.");
-                        if (engine && l.url.contains("/url?")) {
-                            String q = null;
-                            for (String pair : l.url.substring(
-                                    l.url.indexOf('?') + 1).split("&")) {
-                                if (pair.startsWith("q=")
-                                        || pair.startsWith("url=")) {
-                                    try {
-                                        q = java.net.URLDecoder.decode(
-                                                pair.substring(
-                                                        pair.indexOf('=') + 1),
-                                                "UTF-8");
-                                    } catch (Exception e) {
-                                        q = null;
-                                    }
-                                }
+                    collectSearchHits(links, host, hits, seen);
+                    // 自动连抓后续页合并（cool18 用 &p=页码，最多 6 页）
+                    if (useUrl.contains("cool18.com/search.php")) {
+                        for (int pageNo = 2; pageNo <= 6; pageNo++) {
+                            int before = hits.size();
+                            try {
+                                Fetcher.Result more = f.fetch(
+                                        useUrl + "&p=" + pageNo);
+                                collectSearchHits(
+                                        NovelParser.extractLinks(
+                                                more.html, more.finalUrl),
+                                        host, hits, seen);
+                            } catch (Exception e) {
+                                break;
                             }
-                            if (q == null || !q.startsWith("http")) continue;
-                            l = new NovelParser.Link(q, l.text);
-                        } else if (!linkHost.equalsIgnoreCase(host)) {
-                            continue;
+                            log("搜索第 " + pageNo + " 页，累计 "
+                                    + hits.size() + " 条");
+                            if (hits.size() == before) break;
                         }
-                        if (seen.contains(l.url)) continue;
-                        String compact = text.replaceAll("\\s+", "");
-                        if (compact.equals("首页") || compact.equals("登录")
-                                || compact.equals("注册")
-                                || compact.contains("下一页")) continue;
-                        seen.add(l.url);
-                        hits.add(l);
                     }
                     ui.post(new Runnable() {
                         @Override
