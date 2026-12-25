@@ -4256,11 +4256,21 @@ public class MainActivity extends Activity {
 
     private void showJumpPageDialog() {
         if (readingChapters == null || readingChapters.isEmpty()) return;
+        long totalChars = 0;
+        for (int i = 0; i < readingChapters.size(); i++) {
+            totalChars += readingChapters.get(i).body.length();
+        }
+        int chapLen = Math.max(1,
+                readingChapters.get(readingChapter).body.length());
+        final double cpp = readingPages != null && !readingPages.isEmpty()
+                ? (double) chapLen / readingPages.size() : 500;
+        final int totalPages = Math.max(1,
+                (int) Math.round(totalChars / cpp));
         final EditText input = new EditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        input.setHint("输入章数 1-" + readingChapters.size());
+        input.setHint("输入页数 1-" + totalPages);
         new AlertDialog.Builder(this)
-                .setTitle("跳转到第几章")
+                .setTitle("跳转到第几页")
                 .setView(input)
                 .setPositiveButton("跳转", new DialogInterface.OnClickListener() {
                     @Override
@@ -4268,8 +4278,16 @@ public class MainActivity extends Activity {
                         try {
                             int n = Integer.parseInt(
                                     input.getText().toString().trim());
-                            if (n >= 1 && n <= readingChapters.size()) {
-                                gotoChapter(n - 1, 0, 0);
+                            if (n < 1 || n > totalPages) return;
+                            long target = (long) ((n - 1) * cpp);
+                            long acc = 0;
+                            for (int i = 0; i < readingChapters.size(); i++) {
+                                int len = readingChapters.get(i).body.length();
+                                if (target < acc + len) {
+                                    gotoChapter(i, (int) (target - acc), 0);
+                                    return;
+                                }
+                                acc += len;
                             }
                         } catch (Exception ignored) {
                         }
