@@ -3478,6 +3478,8 @@ public class MainActivity extends Activity {
         input.setText(book.title);
         input.setSelection(book.title.length());
         input.setSingleLine(true);
+        input.setTextColor(darkMode ? 0xFFF2F2F2 : 0xFF111111);
+        input.setHintTextColor(darkMode ? 0xFF9A9A9A : 0xFF777777);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         input.setPadding(pad, pad, pad, pad);
         showStyled(new AlertDialog.Builder(this, darkMode
