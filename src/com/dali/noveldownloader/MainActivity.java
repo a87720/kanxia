@@ -2201,7 +2201,7 @@ public class MainActivity extends Activity {
                     if (tm.find()) tag = tm.group(1);
                     java.util.regex.Matcher um = java.util.regex.Pattern
                             .compile("\"browser_download_url\"\\s*:\\s*\""
-                                    + "(https://[^\"]+kanxia\\.apk)\"")
+                                    + "(https://[^\"]+kanxia[^\"]*\\.apk)\"")
                             .matcher(r.html);
                     if (um.find()) apkUrl = um.group(1);
                 } catch (Exception e) {
