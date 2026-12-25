@@ -669,17 +669,6 @@ public class MainActivity extends Activity {
         downloadRow.addView(stopBtn, weightParams(1));
         downloadPage.addView(downloadRow);
 
-        // 下载完成后出现，一键去书架看刚下好的书
-        goShelfBtn = makeButton("去书架", false, true);
-        goShelfBtn.setVisibility(View.GONE);
-        goShelfBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showPage(PAGE_SHELF);
-            }
-        });
-        downloadPage.addView(goShelfBtn, matchWrap());
-
         // 日志入口：底部一条细栏，点开是全屏日志页整屏滑动看；
         // 出错/没搜全时自动打开全屏日志（见 expandLog 调用处）
         downloadPage.addView(makeDivider(dp(10), 0));
@@ -3001,9 +2990,6 @@ public class MainActivity extends Activity {
         ui.post(new Runnable() {
             @Override
             public void run() {
-                if (goShelfBtn != null) {
-                    goShelfBtn.setVisibility(View.VISIBLE);
-                }
                 refreshShelfUi();
             }
         });
