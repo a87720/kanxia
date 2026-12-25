@@ -146,7 +146,10 @@ public final class ScanEngine {
         }
         SegmentInfo entryInfo = parseSegmentTitle(rawTitle, "");
         boolean entryIsSegment = entryInfo != null && entrySplit.size() >= 1;
+        int entryContentLen = NovelParser.extractContent(first.html)
+                .trim().length();
         boolean listingLike = totalSeg >= 2 && !entryHasHeadings
+                && entryContentLen < 2000
                 && (catalog.size() < 3 || largestSeg >= 3);
         if (!listingLike && !entryIsSegment && knownCore != null
                 && knownCore.trim().length() >= 2 && totalSeg >= 1) {
