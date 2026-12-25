@@ -1170,7 +1170,7 @@ public final class ScanEngine {
 
     // ------------------------------------------------------------ 同名章节段扫描（v1.2）
 
-    public static final int MAX_LISTING_PAGES = 20;
+    public static final int MAX_LISTING_PAGES = 10;
 
     /** 一本书的章节段分组：同核心名（同作者）的一组段链接。 */
     public static final class BookGroup {
@@ -1780,7 +1780,11 @@ public final class ScanEngine {
             if (totalSegments(more) == 0) {
                 break;
             }
+            int beforeSegs = totalSegments(groups);
             mergeGroupsInto(groups, more);
+            if (totalSegments(groups) == beforeSegs) {
+                break;
+            }
             progress(listener, "已翻到列表第" + page + "页，累计找到 "
                     + totalSegments(groups) + " 段……");
             html = resp.html;
